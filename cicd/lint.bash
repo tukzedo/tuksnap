@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+##	Lint gate: gofmt is clean, go vet passes, and every shell file parses and passes shellcheck.
+##	Usage: cicd/lint.bash [--check]    (--check is the same thing, for the hooks)
+
+set -euo pipefail
+
+repo="$(cd -P -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+cd -- "${repo}"
+
+type -P go >/dev/null || { printf 'lint: go is missing\n' >&2; exit 2; }
+
+fail=0
+
+# gofmt prints the names of files that need formatting.
+bad="$(gofmt -l source)"
+if [[ -n ${bad} ]]; then printf 'lint: gofmt wants changes in:\n%s\n' "${bad}" >&2; fail=1; fi
+
+(cd -- source && go vet ./...) || { printf 'lint: go vet\n' >&2; fail=1; }
+
+# Tracked and new files both, so a script nobody added yet still gets checked.
+mapfile -t files < <(git ls-files --cached --others --exclude-standard | while IFS= read -r f; do
+	[[ -f $f && ! -L $f ]] || continue
+	case "$f" in
+		*.bash | *.sh) printf '%s\n' "$f" ;;
+	esac
+done | LC_ALL=C sort -u)
+
+# A gate handed nothing passes. Don't let it.
+((${#files[@]} >= 1)) || { printf 'lint: found no shell files, expected at least one\n' >&2; exit 2; }
+
+if type -P shellcheck >/dev/null; then
+	for f in "${files[@]}"; do bash -n -- "$f" || { printf 'lint: %s: bash syntax\n' "$f" >&2; fail=1; }; done
+	shellcheck -x -S style -f gcc -- "${files[@]}" || fail=1
+else
+	printf 'lint: shellcheck is missing\n' >&2
+	fail=1
+fi
+
+if ((fail)); then
+	printf 'lint: FAILED\n' >&2
+	exit 1
+fi
+printf 'lint: ok (%d shell files)\n' "${#files[@]}"
