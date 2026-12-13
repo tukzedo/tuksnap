@@ -144,22 +144,17 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 
 `list`, `delete`, and the config's prune rules all take the same filter options.
 
-- A filter option narrows the list it's given, except as below. The options are read left to right, and each one works on what the one before it left:
+- A filter option narrows the list it's given. The options are read left to right, and each one works on what the one before it left:
 	- `--inc[lude][-g[lob]][=]PATTERN` keeps the snapshots whose name matches a wildcard pattern, and `--exc[lude][-g[lob]][=]PATTERN` drops them.
 	- `--inc[lude]-r[egex][=]PATTERN` and `--exc[lude]-r[egex][=]PATTERN` do the same with a regular expression.
 	- `--older-than[=]AGE` and `--newer-than[=]AGE` take a number and a unit, such as `36h` or `6mon`. The units are `min`, `h`, `d`, `w`, `mon`, and `y`, and the longer forms like `hours` work too.
 	- `--larger-than[=]SIZE` and `--smaller-than[=]SIZE` take a number and a unit, such as `500MB` or `2GiB`. `MB` is 1000 times 1000 bytes and `MiB` is 1024 times 1024, as in flisty.
 
-- An `--inc` that comes after an `--exc` in the same group widens the list instead of narrowing it. It puts back every snapshot in the group's input that matches, whichever option dropped it:
-	- `--inc '*_tuksnap_hourly' --exc '*_202611*' --inc '*_20261115-*'` keeps the hourly snapshots and drops November. It then puts back everything from November 15, the daily and manual ones too.
-	- `--inc '*_tuksnap_hourly' --and --exc '*_202611*' --inc '*_20261115-*'` puts back only the hourly ones from November 15. Each group starts from the full list, and `--and` keeps the second group from reaching past the first.
-	- This is powerful but risky. With `delete`, the `--exc` protects snapshots and the later `--inc` can take that away from any of them. Split the filters into groups with `--and[n]` and `--or[n]` to limit what it reaches, and check `--explain` and the preview before deleting.
-
 - A pattern is matched against the full name. On ZFS that's `pool/dataset@snapshot`, and on Btrfs it's the snapshot's path. A wildcard pattern has to match the whole name, and a regular expression can match any part of it.
 
 - Age is counted from the time the file system says the snapshot was made, and never from its name.
 
-- A run of filter options without an `--and` or `--or` between them is a group.
+- A run of filter options without an `--and` or `--or` between them is a group. Each group starts from the full list.
 
 - `--and` and `--or` go between 2 groups. `--not` right after one of them negates the group that follows.
 
@@ -170,6 +165,12 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 	- A `--not` after one of them negates everything up to the next `--and` or `--or` of that level or higher.
 
 - Grouping that can be read 2 ways is an error. `A --or B --and C` is one, and it has to be written as `A --or B --and2 C` or as `A --or2 B --and C`.
+
+- An `--inc` after an `--exc` in the same group is an error. It could mean narrowing or putting snapshots back, so it has to be written with `--and[n]` or `--or[n]` between them:
+	- `--inc '*_tuksnap_hourly' --exc '*_202611*' --inc '*_20261115-*'` is refused.
+	- `--inc '*_tuksnap_hourly' --exc '*_202611*' --or --inc '*_20261115-*'` keeps the hourly snapshots, except November, plus everything from November 15. That includes the daily and manual ones.
+	- `--inc '*_tuksnap_hourly' --and2 --exc '*_202611*' --or --inc '*_20261115-*'` puts back only the hourly ones from November 15.
+	- An `--or` can put back anything a group before it dropped. That's powerful but risky with `delete`, where an `--exc` is what protects a snapshot. `--explain` and the preview show what it reaches before anything is deleted.
 
 - `--explain` prints the filters with parentheses in place of the `--and` and `--or` options, and doesn't do anything else:
 
@@ -440,6 +441,8 @@ A run doesn't save anything for the next one. Each run reads what it needs from 
 - The subvolume behind a bsnaps folder is asked of Btrfs. `x9bsnaps_create` works it out from the folder's name, which goes wrong for a subvolume whose name doesn't follow its mount path.
 
 - Go's `regexp` was chosen over regexp2, which flisty and link-doctor use. It runs in linear time, and `--exc` does what lookaround was needed for.
+
+- An `--inc` after an `--exc` in one group is an error, and `--or` does the widening. flisty has a `--re-include` option for that, and what it puts back depends on where it sits. In tuksnap the grouping shows what's put back, and `--explain` can print it.
 
 - A prune rule in the config is written with the command line's filter options, rather than in a config syntax of its own. There's one parser to test, and `--explain` works on a rule too.
 
