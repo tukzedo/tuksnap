@@ -1,5 +1,5 @@
-**/tuksnap
-**/tuksnap.exe
+/source/tuksnap
+/source/tuksnap.exe
 **/dist
 **/bin
 **/.vscode/bookmarks.json

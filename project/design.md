@@ -27,6 +27,7 @@ Design, requirements, and direction. The pre-v1.0.0 bug and feature list is in `
 	- [Common options](#common-options)
 	- [Filters](#filters)
 	- [Manual delete](#manual-delete)
+	- [Snapshot names](#snapshot-names)
 	- [Automatic snapshots](#automatic-snapshots)
 	- [Automatic pruning](#automatic-pruning)
 	- [Cron entry](#cron-entry)
@@ -195,13 +196,39 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 	- It has a hold on it, or a clone depends on it. These can't be deleted and are skipped.
 	- On Btrfs, it's writable, it's mounted, or it has subvolumes of its own inside.
 
+### Snapshot names
+
+- A snapshot's name is `<key>_<YYYYmmDD-HHMMSS>_utc<m|p><HHMM>_<label>`. These are from one night in Los Angeles, when daylight saving ended:
+
+	~~~text
+	0s7gkkg_20261031-000000_utcm0700_tuksnap_daily
+	0s7k7zg_20261101-000000_utcm0700_tuksnap_monthly
+	0s7kakw_20261101-004500_utcm0700_tuksnap_frequent
+	0s7kbg0_20261101-010000_utcm0700_tuksnap_hourly
+	0s7kf0g_20261101-010000_utcm0800_tuksnap_hourly
+	0s7sxcf_20261103-114207_utcm0800_before-kernel-upgrade
+	~~~
+
+- The key is the number of seconds since 2000-01-01 00:00 UTC, in lower-case Crockford base 32, padded with zeros to 7 digits. It makes the names sort in the order they were taken, even across a daylight saving or time zone change. With 7 digits the key lasts until the year 3088.
+
+- The date and time are local, so they're easy to read.
+
+- The offset is how far local time is from UTC. `utcm0800` is 8 hours behind it, and `utcp0530` is 5 and a half hours ahead. UTC itself is `utcp0000`.
+
+- An automatic snapshot's label is `tuksnap_` and its frequency. The frequency is one of `frequent`, `hourly`, `daily`, `weekly`, `monthly`, or `yearly`.
+
+- `create` puts its description where the label goes. It refuses a description that starts with `tuksnap_`, so a snapshot that was taken by hand is never pruned automatically.
+
+- No snapshot is taken while the clock says it's before 2000.
+
 ### Automatic snapshots
 
 - `auto` takes one snapshot of each target in the config, and then prunes.
 
-- A snapshot's name is `<YYYYmmDD-HHMMSS>_<tag>`, in local time. The tag is `tuksnap` unless the config changes it.
-
-- `create` puts its description where the tag goes, so a snapshot that was taken by hand is never pruned automatically.
+- A snapshot is named for the longest period that it's the first snapshot in. The first run of a new month is `monthly`, and a run that doesn't start a new hour is `frequent`.
+	- Only the target's own automatic snapshots count.
+	- A frequency that's set to keep 0 is skipped. With the default counts the first run of a year is `monthly`.
+	- Periods follow local time, and a week runs Monday to Sunday. An hour starts at each :00, so the hour that repeats in the fall counts as 2.
 
 - On ZFS the full name is `<dataset>@<name>`:
 	- A target can be recursive, so that way its children are snapshotted at the same instant.
@@ -217,26 +244,26 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 
 ### Automatic pruning
 
-- The retention plan sorts a target's automatic snapshots into tiers, and keeps a number of each:
+- The retention plan sets how many snapshots of each frequency a target has:
 
-	| Tier     | Default | Which snapshots
-	| :---     | :---    | :---
-	| frequent | 4       | The newest ones.
-	| hourly   | 24      | The last one in each finished hour.
-	| daily    | 31      | The last one in each finished day.
-	| weekly   | 8       | The last one in each finished week, Monday to Sunday.
-	| monthly  | 12      | The last one in each finished month.
-	| yearly   | 0       | The last one in each finished year.
+	| Frequency | Default
+	| :---      | :---
+	| frequent  | 4
+	| hourly    | 24
+	| daily     | 31
+	| weekly    | 8
+	| monthly   | 12
+	| yearly    | 0
 
 - The defaults are zfs-auto-snapshot's, which also snapshots every 15 minutes.
 
-- A snapshot that any tier wants is kept. The target's other automatic snapshots are deleted.
+- Each frequency's count is filled with the newest snapshots that are named for it or for a longer period. A `monthly` snapshot is also the first one of its day, so it's one of the 31 daily ones too.
 
-- Only a name in the automatic form, with the config's tag, is ever looked at.
+- A snapshot that any frequency counts stays. The target's other automatic snapshots are deleted.
 
-- The tier isn't written in the name. It's worked out on every run from the times the snapshots were made, and `list` shows it.
+- Only a name in the automatic form is ever looked at.
 
-- A tier counts periods that have a snapshot in them. A machine that was off for a month still has its 31 daily snapshots afterward.
+- Snapshots are counted rather than calendar periods. A machine that was off for a month still has its 31 daily snapshots afterward.
 
 - The newest snapshot of a target is never pruned.
 
@@ -262,7 +289,6 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 
 	~~~text
 	interval: 15min
-	tag: tuksnap
 
 	keep:
 		frequent: 4
@@ -291,7 +317,7 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 
 ### Other snapshot tools
 
-- On ZFS, another tool's snapshots are in the same list as tuksnap's own. The tag tells them apart.
+- On ZFS, another tool's snapshots are in the same list as tuksnap's own. The `tuksnap_` label tells them apart.
 
 - On Btrfs, `list` and `delete` take any folder of snapshots, whatever layout it's in.
 
@@ -321,16 +347,16 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 
 ### Folder structure
 
-| Path                        | What
-| :---                        | :---
-| `source/cmd/tuksnap/`  | The command: options, help, and output.
-| `source/filter/`            | The filter options, their grouping, and `--explain`.
-| `source/retain/`            | The retention plan.
-| `source/zfs/`               | Everything that runs `zfs` or `zpool`.
-| `source/btrfs/`             | Everything that runs `btrfs`, and the bsnaps layout.
-| `cicd/`                     | The pipeline script, its settings, and the regression suite.
-| `project/`                  | This file and the backlog.
-| `assets/`                   | Images and other static files.
+| Path                    | What
+| :---                    | :---
+| `source/cmd/tuksnap/`   | The command: options, help, and output.
+| `source/filter/`        | The filter options, their grouping, and `--explain`.
+| `source/retain/`        | The retention plan.
+| `source/zfs/`           | Everything that runs `zfs` or `zpool`.
+| `source/btrfs/`         | Everything that runs `btrfs`, and the bsnaps layout.
+| `cicd/`                 | The pipeline script, its settings, and the regression suite.
+| `project/`              | This file and the backlog.
+| `assets/`               | Images and other static files.
 
 ### Logical code structure
 
@@ -358,9 +384,11 @@ A run doesn't save anything for the next one. Each run reads what it needs from 
 
 ## Direction decisions
 
-- One stream of snapshots per target, with the tiers worked out afterward, was chosen over a snapshot per label. A snapshot per label needs a schedule for every label, and it makes copies of the same moment. `zfs-snap-rotate.bash` already works the chosen way.
+- One stream of snapshots per target was chosen over a snapshot for each frequency that's due. That needs a schedule for every frequency, and it makes copies of the same moment, such as 5 at midnight on the first of a month. `zfs-snap-rotate.bash` already works with one stream.
 
-- The tier is worked out on each run rather than written in the name. A rename would change a name that other tools had already seen, and a stored tier could disagree with the dates.
+- The frequency is written in the name, so `ls` and `zfs list` show what each snapshot is for. It's set when the snapshot is taken, and a later run never renames it.
+
+- The `tuksnap_` label is fixed, rather than set in the config. A config change can't then leave older snapshots outside the automatic form, and `create` can always refuse it.
 
 - The file systems' own commands were chosen over libzfs and ioctls. The commands are the stable interface on every platform, and a binary without cgo can be cross-compiled.
 
@@ -384,24 +412,26 @@ A run doesn't save anything for the next one. Each run reads what it needs from 
 
 - `--and` and `--or` at the same level are an error, rather than `and` going first. Not everyone remembers which one goes first, and a wrong guess here deletes snapshots.
 
-- Names are in local time without a zone offset. A `+` isn't allowed in a ZFS name, and the snapshots that the older scripts made are named the same way.
+- Names start with a key in UTC, then the local time and its offset. Local time alone doesn't sort right in the hour that repeats when daylight saving ends, and a name in UTC alone is hard to read. A `+` isn't allowed in a ZFS name, so the offset's sign is a letter.
+
+- The snapshots that the older scripts made don't have the key, so automatic pruning leaves them alone. A prune rule in the config can delete them.
 
 ## Risks
 
 | Risk                                                                | What limits it
 | :---                                                                | :---
 | A snapshot that was wanted gets deleted.                            | Automatic pruning only looks at its own names. A manual delete previews, warns, and asks. Holds are respected, and `--dry-run` works on every command.
-| The clock is wrong, or it jumps.                                    | A tier counts periods that have snapshots, and the newest snapshot is always kept, so a jump can't empty a target.
+| The clock is wrong, or it jumps.                                    | Snapshots are counted rather than periods, and the newest snapshot is always kept, so a jump can't empty a target. A clock before 2000 stops `auto` from taking any.
 | A run is slow with thousands of snapshots.                          | There's one list call per run, deletes are batched per dataset, and the lock stops runs from piling up.
 | `zfs` or `btrfs` prints differently on another version or platform. | Only the output modes meant for scripts are parsed, and the tests have each platform's output.
 | A replication tool loses the snapshot that both of its sides have.  | The replication tool can put a hold on that snapshot, and a held snapshot is skipped.
-| Another tool is scheduled on the same datasets.                     | The tag tells the names apart, and `install` says what it found.
+| Another tool is scheduled on the same datasets.                     | The `tuksnap_` label tells the names apart, and `install` says what it found.
 
 ## Testing
 
 - Go unit tests check the option parser, the filter grouping, and `--explain`. A generator that knows the filter grammar also feeds them random option lists.
 
-- The retention plan is tested with a clock that the test sets. The cases include a daylight saving change, a year end, week 53, gaps, and a clock that's wrong.
+- The retention plan is tested with a clock that the test sets. The cases include a daylight saving change, a time zone change, a year end, week 53, gaps, and a clock that's wrong.
 
 - Another check runs the plan over generated snapshot lists. It fails if the plan ever picks the newest snapshot, or a name outside the automatic form.
 
@@ -439,9 +469,7 @@ A run doesn't save anything for the next one. Each run reads what it needs from 
 
 - Should snapshots also be made in Snapper's layout, or should it only be read?
 
-- A snapshot could be skipped when nothing was written since the last one, as zfs-auto-snapshot's `--min-size` does. It would shorten the list, but it changes what "the last one of the hour" means.
-
-- The default tag makes long names. A shorter one, such as `gfs`, says less about who made the snapshot.
+- A snapshot could be skipped when nothing was written since the last one, as zfs-auto-snapshot's `--min-size` does. It would shorten the list, but then a day's `daily` snapshot might not be from its first run.
 
 ## References
 
