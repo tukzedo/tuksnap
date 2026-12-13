@@ -448,7 +448,7 @@ A run doesn't save anything for the next one. Each run reads what it needs from 
 
 - Go's `regexp` was chosen over regexp2, which flisty and link-doctor use. It runs in linear time, and `--exc` does what lookaround was needed for.
 
-- `--inc` always narrows, and `--widen` in front of a filter makes it widen. flisty has a separate `--re-include` option for that, which takes only a name. `--widen` works on an age, a size, or a bracket too. An earlier draft had one `--inc` do both, by where it sat in its group. That made a long line hard to read back.
+- `--inc` always narrows, and `--widen` in front of a filter makes it widen. flisty has a separate `--re-include` option for that, which takes only a pattern. `--widen` works on an age, a size, or a bracket too. An earlier draft had one `--inc` do both, by where it sat in its group. That made a long line hard to read back.
 
 - A prune rule in the config is written with the command line's filter options, rather than in a config syntax of its own. There's one parser to test, and `--explain` works on a rule too.
 
