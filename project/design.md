@@ -119,7 +119,7 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 | `list`                 | Lists snapshots.
 | `delete`               | Deletes the snapshots that the filters pick, after a preview.
 | `prune`                | Runs the retention plan and the config's prune rules now.
-| `rollback`             | Snapshots the current state, then rolls a dataset back to an older snapshot.
+| `rollback`             | Keeps the current state, then rolls a dataset back to an older snapshot.
 | `install`, `uninstall` | Adds or removes the cron entry.
 
 - An argument without a dash names what to work on, such as a pool, a dataset, or a Btrfs mount point.
@@ -199,15 +199,19 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 
 ### Rollback
 
-- `rollback` does 2 things in one command. It takes a snapshot of the current state, and then makes the snapshot that was named the live state.
+- `rollback` makes an older snapshot the live state, on ZFS and Btrfs, in one command.
 
-- The snapshot of the current state survives the rollback, and so do the snapshots between the 2. A rollback can then be undone with another `rollback`.
+- By default it doesn't throw the current state away. It first keeps it as a read-only snapshot or a clone, and then makes the named snapshot the live state. The config can turn that off.
+
+- The kept state survives the rollback, and so do the snapshots between the 2. A rollback can then be undone with another `rollback`.
 
 - Nothing gets copied, so it takes a second however big the dataset is.
 
-- It lists what it'll change and asks first.
+- Before it changes anything, it checks that no program has a file open on that file system. If one does, it lists them and stops.
+	- `--force` goes ahead anyway. A program that had a file open there may fail, and should be restarted.
+	- `--force` doesn't work on the root file system, or on another one the running system needs, such as `/usr` or `/var`. These always have files open, and pulling them out from under the system would crash it.
 
-- Btrfs rollback isn't in version 1.
+- It lists what it'll change and asks first.
 
 ### Boot environments
 
@@ -433,7 +437,7 @@ A run doesn't save anything for the next one. Each run reads what it needs from 
 
 - `--quiet` doesn't answer the question that `delete` asks. In the old scripts it did, which made it easy to delete without looking.
 
-- A rollback snapshots the current state and keeps it, rather than running a plain `zfs rollback`. The plain one destroys the newer snapshots, and the state it rolled back from is gone for good.
+- By default a rollback keeps the current state, rather than running a plain `zfs rollback`. The plain one destroys the newer snapshots, and the state it rolled back from is gone for good.
 
 - `--and` and `--or` at the same level are an error, rather than `and` going first. Not everyone remembers which one goes first, and a wrong guess here deletes snapshots.
 
@@ -451,6 +455,7 @@ A run doesn't save anything for the next one. Each run reads what it needs from 
 | `zfs` or `btrfs` prints differently on another version or platform. | Only the output modes meant for scripts are parsed, and the tests have each platform's output.
 | A replication tool loses the snapshot that both of its sides have.  | The replication tool can put a hold on that snapshot, and a held snapshot is skipped.
 | Another tool is scheduled on the same datasets.                     | The `tuksnap_` label tells the names apart, and `install` says what it found.
+| A rollback breaks a program that has files open there.              | It checks for open files first and stops, unless `--force` is given. `--force` never works on a file system the running system needs.
 
 ## Testing
 
@@ -476,11 +481,11 @@ A run doesn't save anything for the next one. Each run reads what it needs from 
 
 4. Btrfs, with the bsnaps layout.
 
-5. `rollback` on ZFS.
+5. `rollback` on ZFS and Btrfs.
 
 6. Version 1.0.0-rc.1, on Linux and Intel.
 
-7. After that come macOS, FreeBSD, and illumos, each on x86_64 and ARM64. Then come Snapper's layout and Btrfs rollback.
+7. After that come macOS, FreeBSD, and illumos, each on x86_64 and ARM64. Then comes Snapper's layout.
 
 8. Version 2, with boot environments.
 
@@ -495,6 +500,10 @@ A run doesn't save anything for the next one. Each run reads what it needs from 
 - How `rollback` keeps the current state on ZFS isn't worked out. A plain `zfs rollback` destroys every snapshot newer than the one named, the one it just took included, and a clone of one of those stops it. Renaming the dataset aside and cloning the old snapshot back under its name keeps everything, but it changes which dataset the snapshots belong to, and mount points and child datasets need care.
 
 - What `rollback` should do on Btrfs isn't worked out. Replacing a mounted subvolume needs a remount or a reboot.
+
+- A rollback of the root file system, or of `/usr` or `/var`, isn't worked out. It can't happen while the system runs on it, so it would have to wait for the next boot.
+
+- Finding open files is worked out only for Linux, where `/proc` lists them. macOS, FreeBSD, and illumos need another way.
 
 - Should snapshots also be made in Snapper's layout, or should it only be read?
 
