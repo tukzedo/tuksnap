@@ -7,7 +7,7 @@
 <!-- TOC ignore:true -->
 # tuksnap
 
-![Status: design](https://img.shields.io/badge/status-design-lightgrey) ![Go version](https://img.shields.io/github/go-mod/go-version/tukzedo/tuksnap?filename=source%2Fgo.mod) [![License: LGPL-2.1-or-later](https://img.shields.io/badge/license-LGPL--2.1--or--later-blue)](license.txt)
+![Status: design](https://img.shields.io/badge/status-design-lightgrey) ![Go version](https://img.shields.io/github/go-mod/go-version/tukzedo/tuksnap?filename=source%2Fgo.mod) [![License: GPL-2.0-or-later](https://img.shields.io/badge/license-GPL--2.0--or--later-blue)](license.txt)
 
 <!-- ![Release](https://img.shields.io/github/v/release/tukzedo/tuksnap?include_prereleases) -->
 
@@ -94,7 +94,7 @@ GFS-rotated snapshots fit into an even more robust version of the old "Backups R
 
 - 1: Your regular live data, on a ZFS or Btrfs drive with checksum verification. (Bonus points if on hardware-level redundancy with self-healing.)
 
-- 1.5: Automatic frequent snapshots for everyday instant recovery from the overwhelming most common cause of data loss at about 34%: accidental deletion due to user error.
+- 1.5: Automatic frequent snapshots for everyday instant recovery from the most common cause of data loss (at about 34%): accidental deletion due to user error.
 
 - 2: Backup to a different kind of filesystem over LAN; exact live copies via snapshotted mirroring.
 
@@ -117,8 +117,6 @@ GFS-rotated snapshots fit into an even more robust version of the old "Backups R
 - Pruning only looks at names in its own form. A snapshot taken by hand or by another tool is left alone, unless a prune rule in the config names it, or if manually filtered for.
 
 - The newest snapshot of a target is never pruned. A snapshot with a hold or a clone is skipped.
-
-- The snapshots are read-only, and go in a `bsnaps` folder with one folder per subvolume.
 
 ### Filters
 
@@ -204,4 +202,4 @@ If tuksnap is useful to you, you can support its development through [GitHub Spo
 ## Copyright and license
 
 > Copyright © 2026 t00mietum (CryptogID: ปʬϝღถɔ4რఠΔթะ9ƾǝu)<br>
-> Licensed under [GNU LGPL v2.1 or later](https://spdx.org/licenses/LGPL-2.1-or-later.html) license. No warranty. See `license.txt`.
+> Licensed under [GNU GPL v2.0 or later](https://spdx.org/licenses/GPL-2.0-or-later.html) license. No warranty. See `license.txt`.
