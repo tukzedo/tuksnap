@@ -150,9 +150,10 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 	- `--older-than[=]AGE` and `--newer-than[=]AGE` take a number and a unit, such as `36h` or `6mon`. The units are `min`, `h`, `d`, `w`, `mon`, and `y`, and the longer forms like `hours` work too.
 	- `--larger-than[=]SIZE` and `--smaller-than[=]SIZE` take a number and a unit, such as `500MB` or `2GiB`. `MB` is 1000 times 1000 bytes and `MiB` is 1024 times 1024, as in flisty.
 
-- An `--inc` that comes after an `--exc` in the same group widens the list instead of narrowing it. It puts back the snapshots that an earlier `--exc` in the group dropped, if they match. It never puts back what an `--inc`, age, or size option dropped:
-	- `--inc '*_tuksnap_hourly' --exc '*_202611*' --inc '*_20261115-*'` keeps the hourly snapshots, drops November, and then puts back the hourly ones from November 15.
-	- This is meant for a small subset. With `delete`, the `--exc` protects snapshots and the later `--inc` takes that away from some of them, so the pattern should be narrow. The preview shows the result before anything is deleted.
+- An `--inc` that comes after an `--exc` in the same group widens the list instead of narrowing it. It puts back every snapshot in the group's input that matches, whichever option dropped it:
+	- `--inc '*_tuksnap_hourly' --exc '*_202611*' --inc '*_20261115-*'` keeps the hourly snapshots and drops November. It then puts back everything from November 15, the daily and manual ones too.
+	- `--inc '*_tuksnap_hourly' --and --exc '*_202611*' --inc '*_20261115-*'` puts back only the hourly ones from November 15. Each group starts from the full list, and `--and` keeps the second group from reaching past the first.
+	- This is powerful but risky. With `delete`, the `--exc` protects snapshots and the later `--inc` can take that away from any of them. Split the filters into groups with `--and[n]` and `--or[n]` to limit what it reaches, and check `--explain` and the preview before deleting.
 
 - A pattern is matched against the full name. On ZFS that's `pool/dataset@snapshot`, and on Btrfs it's the snapshot's path. A wildcard pattern has to match the whole name, and a regular expression can match any part of it.
 
