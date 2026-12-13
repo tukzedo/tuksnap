@@ -112,7 +112,7 @@ GFS-rotated snapshots fit into an even more robust version of the old "Backups R
 
 - Each run takes one snapshot of each target in the config. It's named for the longest period that it's the first snapshot in, so the first run of a month is `monthly` and most runs are `frequent`.
 
-- Then it prunes. By default a target keeps 9 frequent, 25 hourly, 32 daily, 5 weekly, 13 monthly, and 1 yearly snapshots.
+- Then it prunes. By default a target keeps 9 frequent, 25 hourly, 32 daily, 5 weekly, 13 monthly, 0 quarterly, and 1 yearly snapshots.
 
 - Pruning only looks at names in its own form. A snapshot taken by hand or by another tool is left alone, unless a prune rule in the config names it, or if manually filtered for.
 

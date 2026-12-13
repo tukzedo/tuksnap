@@ -236,7 +236,7 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 
 - The offset is how far local time is from UTC. `utcm0800` is 8 hours behind it, and `utcp0530` is 5 and a half hours ahead. UTC itself is `utcp0000`.
 
-- An automatic snapshot's label is `tuksnap_` and its frequency. The frequency is one of `frequent`, `hourly`, `daily`, `weekly`, `monthly`, or `yearly`.
+- An automatic snapshot's label is `tuksnap_` and its frequency. The frequency is one of `frequent`, `hourly`, `daily`, `weekly`, `monthly`, `quarterly`, or `yearly`.
 
 - `create` puts its description where the label goes. It refuses a description that starts with `tuksnap_`, so a snapshot that was taken by hand is never pruned automatically.
 
@@ -248,8 +248,8 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 
 - A snapshot is named for the longest period that it's the first snapshot in. The first run of a new month is `monthly`, and a run that doesn't start a new hour is `frequent`.
 	- Only the target's own automatic snapshots count.
-	- A frequency that's set to keep 0 is skipped. With `yearly` set to 0, the first run of a year is `monthly`.
-	- Periods follow local time, and a week runs Monday to Sunday. An hour starts at each :00, so the hour that repeats in the fall counts as 2.
+	- A frequency that's set to keep 0 is skipped. With `yearly` set to 0, the first run of a year is `quarterly`. `quarterly` keeps 0 by default, so then the first run of April is `monthly`.
+	- Periods follow local time, and a week runs Monday to Sunday. Quarters start in January, April, July, and October. An hour starts at each :00, so the hour that repeats in the fall counts as 2.
 
 - On ZFS the full name is `<dataset>@<name>`:
 	- A target can be recursive, so that way its children are snapshotted at the same instant.
@@ -274,6 +274,7 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 	| daily     | 32
 	| weekly    | 5
 	| monthly   | 13
+	| quarterly | 0
 	| yearly    | 1
 
 - The 15 minute interval is the same as zfs-auto-snapshot's, but the counts are different.
@@ -317,6 +318,7 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 		daily: 32
 		weekly: 5
 		monthly: 13
+		quarterly: 0
 		yearly: 1
 
 	zfs: tank/home
