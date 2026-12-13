@@ -5,7 +5,7 @@
 
 # tuksnap
 
-Written in Go.
+tuksnap takes ZFS and Btrfs snapshots on a schedule, and prunes them on a grandfather-father-son plan. It can also list, create, delete, and roll back snapshots by hand, with filters to pick which ones. Cron starts it, and it's written in Go.
 
 ## Status
 
@@ -13,7 +13,7 @@ Just started. Nothing works yet.
 
 ## Layout
 
-| Path        | Holds
+| Path        | What
 | :---------- | :---
 | `source/`   | the Go module
 | `cicd/`     | lint and build scripts
