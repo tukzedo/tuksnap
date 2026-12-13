@@ -126,7 +126,7 @@ GFS-rotated snapshots fit into an even more robust version of the old "Backups R
 tuksnap list tank --inc '*_zfs-auto-snap_*' --older-than 60d --exc '*keep*'
 ~~~
 
-They pick by name, with a wildcard or a regex, and by age or size. `--re-inc` puts back snapshots that an earlier filter dropped. `--and` and `--or` join groups of filters, and `[` and `]` work like parentheses. `--explain` prints the filters with the brackets written in, so a delete can be checked before it runs.
+They pick by name, with a wildcard or a regex, and by age or size. `--widen` in front of a filter puts back snapshots that an earlier one dropped. `--and` and `--or` join groups of filters, and `[` and `]` work like parentheses. `--explain` prints the filters with the brackets written in, so a delete can be checked before it runs.
 
 ### Manual delete
 
