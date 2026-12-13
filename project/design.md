@@ -27,6 +27,8 @@ Design, requirements, and direction. The pre-v1.0.0 bug and feature list is in `
 	- [Common options](#common-options)
 	- [Filters](#filters)
 	- [Manual delete](#manual-delete)
+	- [Rollback](#rollback)
+	- [Boot environments](#boot-environments)
 	- [Snapshot names](#snapshot-names)
 	- [Automatic snapshots](#automatic-snapshots)
 	- [Automatic pruning](#automatic-pruning)
@@ -80,7 +82,7 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 	- It isn't a backup. A snapshot on the same disks as the data doesn't survive losing them.
 	- It doesn't restore single files or browse what's in a snapshot.
 	- It doesn't have a daemon, a database, or a service of its own.
-	- It doesn't manage boot environments or boot menu entries.
+	- Version 1 doesn't manage boot environments. Version 2 does, as [Boot environments](#boot-environments) says.
 	- Version 1 doesn't work on other snapshot systems, such as LVM, APFS, and bcachefs.
 	- It doesn't run on Windows.
 
@@ -117,16 +119,12 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 | `list`                 | Lists snapshots.
 | `delete`               | Deletes the snapshots that the filters pick, after a preview.
 | `prune`                | Runs the retention plan and the config's prune rules now.
-| `rollback`             | Rolls a dataset back to a snapshot.
+| `rollback`             | Snapshots the current state, then rolls a dataset back to an older snapshot.
 | `install`, `uninstall` | Adds or removes the cron entry.
 
 - An argument without a dash names what to work on, such as a pool, a dataset, or a Btrfs mount point.
 
 - `list`, `delete`, and `rollback` work on any snapshot, whoever made it.
-
-- `rollback` keeps the current state as a clone first, so a rollback can be undone. Nothing gets copied, so it takes a second however big the dataset is.
-
-- It lists what it'll change and asks first. Btrfs rollback isn't in version 1.
 
 ### Common options
 
@@ -198,6 +196,26 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 	- It's the newest snapshot of its dataset, or the delete takes every snapshot that the dataset has.
 	- It has a hold on it, or a clone depends on it. These can't be deleted and are skipped.
 	- On Btrfs, it's writable, it's mounted, or it has subvolumes of its own inside.
+
+### Rollback
+
+- `rollback` does 2 things in one command. It takes a snapshot of the current state, and then makes the snapshot that was named the live state.
+
+- The snapshot of the current state survives the rollback, and so do the snapshots between the 2. A rollback can then be undone with another `rollback`.
+
+- Nothing gets copied, so it takes a second however big the dataset is.
+
+- It lists what it'll change and asks first.
+
+- Btrfs rollback isn't in version 1.
+
+### Boot environments
+
+- Version 2 manages boot environments, as Snapper does on Btrfs and as `beadm` did on OpenSolaris.
+
+- A boot environment is a copy of the root file system that the machine can boot into. A system upgrade can go into a new one, and if it goes wrong, the old one is still there to boot.
+
+- Version 1 doesn't do this, but it shouldn't make it harder later.
 
 ### Snapshot names
 
@@ -413,7 +431,7 @@ A run doesn't save anything for the next one. Each run reads what it needs from 
 
 - `--quiet` doesn't answer the question that `delete` asks. In the old scripts it did, which made it easy to delete without looking.
 
-- A rollback keeps the current state as a clone, rather than running a plain `zfs rollback`. The plain one destroys the newer snapshots, and the state it rolled back from is gone for good.
+- A rollback snapshots the current state and keeps it, rather than running a plain `zfs rollback`. The plain one destroys the newer snapshots, and the state it rolled back from is gone for good.
 
 - `--and` and `--or` at the same level are an error, rather than `and` going first. Not everyone remembers which one goes first, and a wrong guess here deletes snapshots.
 
@@ -462,6 +480,8 @@ A run doesn't save anything for the next one. Each run reads what it needs from 
 
 7. After that come macOS, FreeBSD, and illumos, each on x86_64 and ARM64. Then come Snapper's layout and Btrfs rollback.
 
+8. Version 2, with boot environments.
+
 ## Needs more thought
 
 - A `--not` at the very start doesn't follow an `--and` or `--or`, so it doesn't have a level. It could negate the first group only, or it could be an error.
@@ -470,11 +490,16 @@ A run doesn't save anything for the next one. Each run reads what it needs from 
 
 - Sizes on Btrfs without quotas aren't settled. `btrfs filesystem du` can work them out, but it's slow on a big subvolume.
 
-- How `rollback` keeps the current state on ZFS isn't worked out. A plain `zfs rollback` destroys every snapshot newer than the one named, and a clone of one of those stops it. Renaming the dataset aside and cloning the old snapshot back under its name keeps everything, but it changes which dataset the snapshots belong to, and mount points and child datasets need care.
+- How `rollback` keeps the current state on ZFS isn't worked out. A plain `zfs rollback` destroys every snapshot newer than the one named, the one it just took included, and a clone of one of those stops it. Renaming the dataset aside and cloning the old snapshot back under its name keeps everything, but it changes which dataset the snapshots belong to, and mount points and child datasets need care.
 
 - What `rollback` should do on Btrfs isn't worked out. Replacing a mounted subvolume needs a remount or a reboot.
 
 - Should snapshots also be made in Snapper's layout, or should it only be read?
+
+- Boot environments need better design:
+	- Which boot loaders to work with, such as GRUB, systemd-boot, and ZFSBootMenu.
+	- Whether to drive FreeBSD's `bectl` and illumos's `beadm` where they're there, or do the same work itself.
+	- How a boot environment relates to a `rollback` of the root file system.
 
 - A snapshot could be skipped when nothing was written since the last one, as zfs-auto-snapshot's `--min-size` does. It would shorten the list, but then a day's `daily` snapshot might not be from its first run.
 
@@ -487,3 +512,5 @@ A run doesn't save anything for the next one. Each run reads what it needs from 
 - [Snapper](http://snapper.io/), [btrbk](https://github.com/digint/btrbk), and [sanoid](https://github.com/jimsalterjrs/sanoid), for how other tools name, place, and keep snapshots.
 
 - link-doctor and flisty, for the option parser and the filter options.
+
+- OpenSolaris `beadm`, FreeBSD's `bectl`, and Snapper's rollback, for how boot environments work.
