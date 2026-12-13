@@ -209,7 +209,10 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 
 - Before it changes anything, it checks that no program has a file open on that file system. If one does, it lists them and stops.
 	- `--force` goes ahead anyway. A program that had a file open there may fail, and should be restarted.
-	- `--force` doesn't work on the root file system, or on another one the running system needs, such as `/usr` or `/var`. These always have files open, and pulling them out from under the system would crash it.
+
+- Version 1 refuses to roll back the root file system that it's running on, or another one the running system needs, such as `/usr` or `/var`. `--force` doesn't change that. These always have files open, and pulling them out from under the system would crash it.
+	- To roll one of them back, boot a rescue system or another install, and attach the disks there. tuksnap run from that system sees them as ordinary file systems.
+	- Boot environments in version 2 cover this without a second system.
 
 - It lists what it'll change and asks first.
 
@@ -439,6 +442,8 @@ A run doesn't save anything for the next one. Each run reads what it needs from 
 
 - By default a rollback keeps the current state, rather than running a plain `zfs rollback`. The plain one destroys the newer snapshots, and the state it rolled back from is gone for good.
 
+- In version 1, root is rolled back from a rescue system, rather than set up to switch at the next boot. The switch needs the same boot loader work as boot environments, which come in version 2.
+
 - `--and` and `--or` at the same level are an error, rather than `and` going first. Not everyone remembers which one goes first, and a wrong guess here deletes snapshots.
 
 - Names start with a key in UTC, then the local time and its offset. Local time alone doesn't sort right in the hour that repeats when daylight saving ends, and a name in UTC alone is hard to read. A `+` isn't allowed in a ZFS name, so the offset's sign is a letter.
@@ -455,7 +460,7 @@ A run doesn't save anything for the next one. Each run reads what it needs from 
 | `zfs` or `btrfs` prints differently on another version or platform. | Only the output modes meant for scripts are parsed, and the tests have each platform's output.
 | A replication tool loses the snapshot that both of its sides have.  | The replication tool can put a hold on that snapshot, and a held snapshot is skipped.
 | Another tool is scheduled on the same datasets.                     | The `tuksnap_` label tells the names apart, and `install` says what it found.
-| A rollback breaks a program that has files open there.              | It checks for open files first and stops, unless `--force` is given. `--force` never works on a file system the running system needs.
+| A rollback breaks a program that has files open there.              | It checks for open files first and stops, unless `--force` is given. A file system the running system needs is never rolled back.
 
 ## Testing
 
@@ -501,7 +506,7 @@ A run doesn't save anything for the next one. Each run reads what it needs from 
 
 - What `rollback` should do on Btrfs isn't worked out. Replacing a mounted subvolume needs a remount or a reboot.
 
-- A rollback of the root file system, or of `/usr` or `/var`, isn't worked out. It can't happen while the system runs on it, so it would have to wait for the next boot.
+- How to tell which file systems the running system needs isn't worked out. Root, `/usr`, and `/var` are clear, but `/boot` and `/opt` depend on the system.
 
 - Finding open files is worked out only for Linux, where `/proc` lists them. macOS, FreeBSD, and illumos need another way.
 
