@@ -162,7 +162,7 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 	- Each one is its own argument, with a space on both sides.
 	- What's inside starts from the full list, and then counts as one filter option. `--inc A [ --inc B --or --inc C ]` keeps the snapshots that match `A`, and also match `B` or `C`.
 	- They can be nested.
-	- `--begin` and `--end` mean the same as `[` and `]`. They're for a shell that reads a bracket as its own syntax, such as Nushell or xonsh.
+	- `--begin-gr[ou]p` and `--end-gr[ou]p` mean the same as `[` and `]`, and work in any shell. `[` and `]` are for the shells that pass them on as typed. Nushell and xonsh don't.
 
 - `--not` goes before a filter option or a `[`, and negates only that.
 
@@ -460,7 +460,7 @@ A run doesn't save anything for the next one. Each run reads what it needs from 
 
 - Using both `--and` and `--or` without brackets is an error, rather than `and` going first. Not everyone remembers which one goes first, and a wrong guess here deletes snapshots.
 
-- `[` and `]` group the filters, rather than parentheses, or numbered levels such as `--and2`. A `(` has to be escaped or quoted in every shell. A lone `[` gets through bash, zsh, fish, sh, csh, tcsh, and PowerShell as typed. `{` doesn't, in zsh, fish, or PowerShell. Nushell and xonsh read `[` as the start of a list, so `--begin` and `--end` work everywhere.
+- `[` and `]` group the filters, rather than parentheses, or numbered levels such as `--and2`. A `(` has to be escaped or quoted in every shell. A lone `[` gets through bash, zsh, fish, sh, csh, tcsh, and PowerShell as typed. `{` doesn't, in zsh, fish, or PowerShell. Nushell and xonsh read `[` as the start of a list, so `--begin-group` and `--end-group` are there for any shell.
 
 - Names start with a key in UTC, then the local time and its offset. Local time alone doesn't sort right in the hour that repeats when daylight saving ends, and a name in UTC alone is hard to read. A `+` isn't allowed in a ZFS name, so the offset's sign is a letter.
 
