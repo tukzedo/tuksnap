@@ -166,11 +166,12 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 
 - Grouping that can be read 2 ways is an error. `A --or B --and C` is one, and it has to be written as `A --or B --and2 C` or as `A --or2 B --and C`.
 
-- An `--inc` after an `--exc` in the same group is an error. It could mean narrowing or putting snapshots back, so it has to be written with `--and[n]` or `--or[n]` between them:
-	- `--inc '*_tuksnap_hourly' --exc '*_202611*' --inc '*_20261115-*'` is refused.
-	- `--inc '*_tuksnap_hourly' --exc '*_202611*' --or --inc '*_20261115-*'` keeps the hourly snapshots, except November, plus everything from November 15. That includes the daily and manual ones.
-	- `--inc '*_tuksnap_hourly' --and2 --exc '*_202611*' --or --inc '*_20261115-*'` puts back only the hourly ones from November 15.
-	- An `--or` can put back anything a group before it dropped. That's powerful but risky with `delete`, where an `--exc` is what protects a snapshot. `--explain` and the preview show what it reaches before anything is deleted.
+- An `--inc` after an `--exc` in the same group widens the list instead of narrowing it. It puts back every snapshot in the group's input that matches, whichever option dropped it:
+	- `--inc '*_tuksnap_hourly' --exc '*_202611*' --inc '*_20261115-*'` keeps the hourly snapshots and drops November. It then puts back everything from November 15, the daily and manual ones too.
+	- `--inc '*_tuksnap_hourly' --and --exc '*_202611*' --inc '*_20261115-*'` puts back only the hourly ones from November 15, since `--and` keeps the second group from reaching past the first.
+	- This is powerful but risky with `delete`, where an `--exc` is what protects a snapshot. Splitting the filters into groups with `--and[n]` and `--or[n]` limits what a widening `--inc` reaches, and `--explain` and the preview show the result before anything is deleted.
+
+- 2 `--inc` options in a row in the same group are an error. They could mean both have to match, or either one, so they have to be written with `--and[n]` or `--or[n]` between them. An age or size option between them doesn't count as a break, and an `--exc` does.
 
 - `--explain` prints the filters with parentheses in place of the `--and` and `--or` options, and doesn't do anything else:
 
@@ -442,7 +443,7 @@ A run doesn't save anything for the next one. Each run reads what it needs from 
 
 - Go's `regexp` was chosen over regexp2, which flisty and link-doctor use. It runs in linear time, and `--exc` does what lookaround was needed for.
 
-- An `--inc` after an `--exc` in one group is an error, and `--or` does the widening. flisty has a `--re-include` option for that, and what it puts back depends on where it sits. In tuksnap the grouping shows what's put back, and `--explain` can print it.
+- Where an `--inc` sits decides what it does. Before any `--exc` in its group it narrows, and after one it widens. flisty has a separate `--re-include` option to widen, and its `--include` always narrows. 2 `--inc` options in a row are an error in tuksnap, where flisty reads them as both having to match. `--and[n]` and `--or[n]` say which was meant.
 
 - A prune rule in the config is written with the command line's filter options, rather than in a config syntax of its own. There's one parser to test, and `--explain` works on a rule too.
 
