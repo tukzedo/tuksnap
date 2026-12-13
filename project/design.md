@@ -166,12 +166,13 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 
 - Grouping that can be read 2 ways is an error. `A --or B --and C` is one, and it has to be written as `A --or B --and2 C` or as `A --or2 B --and C`.
 
-- An `--inc` after an `--exc` in the same group widens the list instead of narrowing it. It puts back every snapshot in the group's input that matches, whichever option dropped it:
+- An `--inc` that's first in its group narrows, as above. An `--inc` after any other option in the group widens the list instead. It puts back every snapshot in the group's input that matches, whichever option dropped it:
 	- `--inc '*_tuksnap_hourly' --exc '*_202611*' --inc '*_20261115-*'` keeps the hourly snapshots and drops November. It then puts back everything from November 15, the daily and manual ones too.
 	- `--inc '*_tuksnap_hourly' --and --exc '*_202611*' --inc '*_20261115-*'` puts back only the hourly ones from November 15, since `--and` keeps the second group from reaching past the first.
-	- This is powerful but risky with `delete`, where an `--exc` is what protects a snapshot. Splitting the filters into groups with `--and[n]` and `--or[n]` limits what a widening `--inc` reaches, and `--explain` and the preview show the result before anything is deleted.
+	- `--inc '*_tuksnap_hourly' --older-than 30d --inc '*_20261115-*'` keeps the hourly snapshots older than 30 days, plus everything from November 15.
+	- This is powerful but risky with `delete`, where an `--exc` or an age or size option is what protects a snapshot. `--older-than 60d --inc '*_zfs-auto-snap_*'` deletes every snapshot older than 60 days, plus every zfs-auto-snapshot one, whatever its age. Splitting the filters into groups with `--and[n]` and `--or[n]` limits what a widening `--inc` reaches, and `--explain` and the preview show the result before anything is deleted.
 
-- 2 `--inc` options in a row in the same group are an error. They could mean both have to match, or either one, so they have to be written with `--and[n]` or `--or[n]` between them. An age or size option between them doesn't count as a break, and an `--exc` does.
+- 2 `--inc` options right next to each other are an error. They could mean both have to match, or either one, so they have to be written with `--and[n]` or `--or[n]` between them. Any other option between them is a break, and then the second one widens.
 
 - `--explain` prints the filters with parentheses in place of the `--and` and `--or` options, and doesn't do anything else:
 
@@ -443,7 +444,7 @@ A run doesn't save anything for the next one. Each run reads what it needs from 
 
 - Go's `regexp` was chosen over regexp2, which flisty and link-doctor use. It runs in linear time, and `--exc` does what lookaround was needed for.
 
-- Where an `--inc` sits decides what it does. Before any `--exc` in its group it narrows, and after one it widens. flisty has a separate `--re-include` option to widen, and its `--include` always narrows. 2 `--inc` options in a row are an error in tuksnap, where flisty reads them as both having to match. `--and[n]` and `--or[n]` say which was meant.
+- Where an `--inc` sits decides what it does. First in its group it narrows, and after any other option it widens. flisty has a separate `--re-include` option to widen, and its `--include` always narrows. 2 `--inc` options next to each other are an error in tuksnap, where flisty reads them as both having to match. `--and[n]` and `--or[n]` say which was meant.
 
 - A prune rule in the config is written with the command line's filter options, rather than in a config syntax of its own. There's one parser to test, and `--explain` works on a rule too.
 
