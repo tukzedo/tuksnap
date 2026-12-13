@@ -1,6 +1,13 @@
 #!/usr/bin/env bash
-##	Lint gate: gofmt is clean, go vet passes, and every shell file parses and passes shellcheck.
-##	Usage: cicd/lint.bash [--check]    (--check is the same thing, for the hooks)
+
+##	- Purpose: Lint gate. gofmt is clean, go vet passes, and every shell file parses and passes shellcheck.
+##	- Usage: cicd/lint.bash [--check]    (--check is the same thing, for the hooks)
+##	History: At bottom of script.
+##
+##	Copyright © 2026 t00mietum (CryptogID: ปʬϝღถɔ4რఠΔթะ9ƾǝu)
+##	Licensed under The MIT License (MIT). Full text at:
+##		https://mit-license.org/
+##	SPDX-License-Identifier: MIT
 
 set -euo pipefail
 
@@ -41,3 +48,6 @@ if ((fail)); then
 	exit 1
 fi
 printf 'lint: ok (%d shell files)\n' "${#files[@]}"
+
+##	History:
+##		- 2026-12-12: Created.

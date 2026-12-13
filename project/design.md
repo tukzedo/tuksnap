@@ -7,26 +7,483 @@
 <!-- TOC ignore:true -->
 # Project design
 
+Design, requirements, and direction. The pre-v1.0.0 bug and feature list is in `backlog.md`.
+
+- Status: draft.
+
+- Started: 2026-12-12.
+
 <!-- TOC ignore:true -->
 ## Table of contents
 
 <!-- TOC -->
 
-- [Goal](#goal)
-- [Repo layout](#repo-layout)
-- [Decisions](#decisions)
+- [Summary](#summary)
+- [Background](#background)
+- [Goals and non-goals](#goals-and-non-goals)
+- [Constraints and assumptions](#constraints-and-assumptions)
+- [Requirements](#requirements)
+	- [Commands](#commands)
+	- [Common options](#common-options)
+	- [Filters](#filters)
+	- [Manual delete](#manual-delete)
+	- [Snapshot names](#snapshot-names)
+	- [Automatic snapshots](#automatic-snapshots)
+	- [Automatic pruning](#automatic-pruning)
+	- [Cron entry](#cron-entry)
+	- [Config file](#config-file)
+	- [Other snapshot tools](#other-snapshot-tools)
+	- [Output](#output)
+- [Architecture](#architecture)
+	- [Software stack](#software-stack)
+	- [Folder structure](#folder-structure)
+	- [Logical code structure](#logical-code-structure)
+	- [Data flow](#data-flow)
+- [Direction decisions](#direction-decisions)
+- [Risks](#risks)
+- [Testing](#testing)
+- [Plan](#plan)
+- [Needs more thought](#needs-more-thought)
+- [References](#references)
 
 <!-- /TOC -->
 
-## Goal
+## Summary
 
-## Repo layout
+tuksnap takes file system snapshots on a schedule and prunes them on a grandfather-father-son plan, so recent history is dense and old history is sparse. It also lists, creates, deletes, and rolls back snapshots by hand, with filters that pick which ones. It works on ZFS and Btrfs, and cron starts it.
 
-| Path        | Holds
-| :---------- | :---
-| `source/`   | the Go module, `github.com/tukzedo/tuksnap`
-| `cicd/`     | lint and build scripts
-| `project/`  | design and backlog
-| `assets/`   | images and other static files
+## Background
 
-## Decisions
+- Today the job is split over several scripts, and each one does part of it:
+	- zfs-auto-snapshot makes and prunes ZFS snapshots. It needs 5 cron entries, one per label, and every label makes its own snapshot. At midnight on the first of a month, a dataset gets 5 snapshots of the same moment.
+	- The `x9zfs-snap-*` scripts list, create, destroy, and roll back ZFS snapshots by hand. `x9zfs-snap-destroy` has include and exclude filters that narrow the list one step at a time, and it shows the list before it deletes anything.
+	- `x9bsnaps_create` and `x9bsnaps_delete` do the same for Btrfs, in a folder layout called bsnaps. The delete script can only pick by age.
+	- `zfs-snap-rotate.bash` prunes one stream of snapshots by GFS rules. It only looks at names in its own form, so a hand-named snapshot is never touched.
+
+- These don't have the same options, and there isn't one that works on both file systems.
+
+- Snapper, btrbk, and Timeshift work on Btrfs. sanoid and zfs-auto-snapshot work on ZFS. One that does both, and can also delete by filter, wasn't found.
+
+## Goals and non-goals
+
+- Goals:
+	- One program with one set of options works on ZFS and Btrfs, and another snapshot system can be added later.
+	- Automatic snapshots and GFS pruning run from one cron entry, so systemd isn't needed.
+	- It's safe by default. Automatic pruning only deletes snapshots that tuksnap made, unless a rule in the config names others. A manual delete shows what it'll delete and asks first.
+	- Filters are short for the common case, and can still say nested and/or logic.
+	- It gets along with Snapper, zfs-auto-snapshot, sanoid, and similar tools on the same file system. They don't have to understand its names, and it doesn't break theirs.
+	- It works on its own. It's part of tukzedo, but it doesn't need any of the rest of it.
+	- It's one static binary for Linux, the BSDs, illumos, and macOS, on Intel and ARM.
+
+- Non-goals:
+	- It doesn't replicate. Sending, receiving, and copying snapshots to another pool or host are left to other tools.
+	- It isn't a backup. A snapshot on the same disks as the data doesn't survive losing them.
+	- It doesn't restore single files or browse what's in a snapshot.
+	- It doesn't have a daemon, a database, or a service of its own.
+	- It doesn't manage boot environments or boot menu entries.
+	- Version 1 doesn't work on other snapshot systems, such as LVM, APFS, and bcachefs.
+	- It doesn't run on Windows.
+
+## Constraints and assumptions
+
+- It's written in Go, standard library first, and built without cgo so that each platform gets one static binary.
+
+- The file systems are driven through their own commands, which are `zfs`, `zpool`, and `btrfs`.
+
+- Anything that changes a snapshot needs root. Listing works without root where the file system allows it.
+
+- Cron is the only scheduler that's assumed. The entry has to be one that every supported system's cron can read.
+
+- Cron runs a job wiht a short PATH, so the commands are also looked for in `/sbin`, `/usr/sbin`, and `/usr/local/sbin`.
+
+- The config file is shcl, as in the sister projects.
+
+- Btrfs is Linux only. On the BSDs, illumos, and macOS, only ZFS applies.
+
+- Version 1.0.0-rc.1 is for Linux on Intel. The other systems come after it.
+
+- Snapshot counts get large. With the default plan a dataset has up to 85 automatic snapshots, so a pool with 50 datasets has over 4,000. A run has to list them in one call, rather than one call per dataset.
+
+- The file systems limit what's known about space. ZFS knows how much each snapshot uses alone. Btrfs only knows it with quotas turned on, and quotas slow some workloads down.
+
+## Requirements
+
+### Commands
+
+| Command                | What it does
+| :---                   | :---
+| `auto`                 | Takes the scheduled snapshots, then prunes. Cron runs this one.
+| `create`               | Takes a snapshot now, with an optional description.
+| `list`                 | Lists snapshots.
+| `delete`               | Deletes the snapshots that the filters pick, after a preview.
+| `prune`                | Runs the retention plan and the config's prune rules now.
+| `rollback`             | Rolls a dataset back to a snapshot.
+| `install`, `uninstall` | Adds or removes the cron entry.
+
+- An argument without a dash names what to work on, such as a pool, a dataset, or a Btrfs mount point.
+
+- `list`, `delete`, and `rollback` work on any snapshot, whoever made it.
+
+- `rollback` keeps the current state as a clone first, so a rollback can be undone. Nothing gets copied, so it takes a second however big the dataset is.
+
+- It lists what it'll change and asks first. Btrfs rollback isn't in version 1.
+
+### Common options
+
+- `--dry-run`, `--help`, `--yes`, `--version`, `--quiet`, `--verbose`, `--about`, and `--donate` work on every command.
+
+- An option can start with one dash or two. `-h`, `-y`, and `-v` are short for `--help`, `--yes`, and `--verbose`.
+
+- An option's value can come after `=`, or as the next argument.
+
+- `--verbose` is the default level. `--vv` prints more, and `--quiet` prints only errors and questions.
+
+- `--dry-run` prints the `zfs` and `btrfs` commands it would run, and doesn't change anything.
+
+- `--config[=]FILE` reads another config file.
+
+### Filters
+
+`list`, `delete`, and the config's prune rules all take the same filter options.
+
+- A filter option narrows the list it's given. The options are read left to right, and each one works on what the one before it left:
+	- `--inc[lude][-g[lob]][=]PATTERN` keeps the snapshots whose name matches a wildcard pattern, and `--exc[lude][-g[lob]][=]PATTERN` drops them.
+	- `--inc[lude]-r[egex][=]PATTERN` and `--exc[lude]-r[egex][=]PATTERN` do the same with a regular expression.
+	- `--older-than[=]AGE` and `--newer-than[=]AGE` take a number and a unit, such as `36h` or `6mon`. The units are `min`, `h`, `d`, `w`, `mon`, and `y`, and the longer forms like `hours` work too.
+	- `--larger-than[=]SIZE` and `--smaller-than[=]SIZE` take a number and a unit, such as `500MB` or `2GiB`. `MB` is 1000 times 1000 bytes and `MiB` is 1024 times 1024, as in flisty.
+
+- A pattern is matched against the full name. On ZFS that's `pool/dataset@snapshot`, and on Btrfs it's the snapshot's path. A wildcard pattern has to match the whole name, and a regular expression can match any part of it.
+
+- Age is counted from the time the file system says the snapshot was made, and never from its name.
+
+- A run of filter options without an `--and` or `--or` between them is a group.
+
+- `--and` and `--or` go between 2 groups. `--not` right after one of them negates the group that follows.
+
+- `--and` and `--or` can have a level from 1 to 99, as in `--and2` or `--or7`, and then they work like parentheses:
+	- `--or1` is the same as `--or`.
+	- A higher level is a wider grouping. `A --or B --and2 C --or D` means `(A or B) and (C or D)`.
+	- The levels don't have to be used in order, and numbers can be skipped.
+	- A `--not` after one of them negates everything up to the next `--and` or `--or` of that level or higher.
+
+- Grouping that can be read 2 ways is an error. `A --or B --and C` is one, and it has to be written as `A --or B --and2 C` or as `A --or2 B --and C`.
+
+- `--explain` prints the filters with parentheses in place of the `--and` and `--or` options, and doesn't do anything else:
+
+	~~~text
+	tuksnap delete --inc '*_zfs-auto-snap_*' --older-than 60d \
+	    --or2 --inc-regex '@before-' --larger-than 10GB \
+	    --and --not --inc '*keep*' --explain
+
+	(--inc '*_zfs-auto-snap_*' --older-than 60d)
+	or ((--inc-regex '@before-' --larger-than 10GB) and not (--inc '*keep*'))
+	~~~
+
+- `delete` without any filter is an error.
+
+### Manual delete
+
+- Unless `--quiet` is given, `delete` first shows:
+	- The snapshots it'll delete.
+	- The filters with parentheses, when `--and` or `--or` was used.
+	- How many there are, and the oldest and the newest.
+	- How much space the delete frees. On ZFS the total comes from ZFS's own dry run, since snapshots that share blocks free more together than their sizes add up to.
+	- A warning for each snapshot that looks out of place.
+
+- It then asks whether to go on. `--yes` skips the question, and `--quiet` doesn't. When there's nobody to ask, and `--yes` wasn't given, it stops without deleting.
+
+- A snapshot gets a warning when:
+	- Its name doesn't look like the rest, such as one hand-named snapshot among 200 automatic ones.
+	- It was made in the last hour.
+	- It's the newest snapshot of its dataset, or the delete takes every snapshot that the dataset has.
+	- It has a hold on it, or a clone depends on it. These can't be deleted and are skipped.
+	- On Btrfs, it's writable, it's mounted, or it has subvolumes of its own inside.
+
+### Snapshot names
+
+- A snapshot's name is `<key>_<YYYYmmDD-HHMMSS>_utc<m|p><HHMM>_<label>`. These are from one night in Los Angeles, when daylight saving ended:
+
+	~~~text
+	0s7gkkg_20261031-000000_utcm0700_tuksnap_daily
+	0s7k7zg_20261101-000000_utcm0700_tuksnap_monthly
+	0s7kakw_20261101-004500_utcm0700_tuksnap_frequent
+	0s7kbg0_20261101-010000_utcm0700_tuksnap_hourly
+	0s7kf0g_20261101-010000_utcm0800_tuksnap_hourly
+	0s7sxcf_20261103-114207_utcm0800_before-kernel-upgrade
+	~~~
+
+- The key is the number of seconds since 2000-01-01 00:00 UTC, in lower-case Crockford base 32, padded with zeros to 7 digits. It makes the names sort in the order they were taken, even across a daylight saving or time zone change. With 7 digits the key lasts until the year 3088.
+
+- The date and time are local, so they're easy to read.
+
+- The offset is how far local time is from UTC. `utcm0800` is 8 hours behind it, and `utcp0530` is 5 and a half hours ahead. UTC itself is `utcp0000`.
+
+- An automatic snapshot's label is `tuksnap_` and its frequency. The frequency is one of `frequent`, `hourly`, `daily`, `weekly`, `monthly`, or `yearly`.
+
+- `create` puts its description where the label goes. It refuses a description that starts with `tuksnap_`, so a snapshot that was taken by hand is never pruned automatically.
+
+- No snapshot is taken while the clock says it's before 2000.
+
+### Automatic snapshots
+
+- `auto` takes one snapshot of each target in the config, and then prunes.
+
+- A snapshot is named for the longest period that it's the first snapshot in. The first run of a new month is `monthly`, and a run that doesn't start a new hour is `frequent`.
+	- Only the target's own automatic snapshots count.
+	- A frequency that's set to keep 0 is skipped. With `yearly` set to 0, the first run of a year is `monthly`.
+	- Periods follow local time, and a week runs Monday to Sunday. An hour starts at each :00, so the hour that repeats in the fall counts as 2.
+
+- On ZFS the full name is `<dataset>@<name>`:
+	- A target can be recursive, so that way its children are snapshotted at the same instant.
+	- A dataset whose `com.sun:auto-snapshot` property is `false` is left out, as zfs-auto-snapshot does.
+
+- On Btrfs the snapshots go in the bsnaps layout:
+	- The bsnaps folder is `/opt/bsnaps` for the root file system, and `<mount point>/bsnaps` for any other.
+	- It has one folder per subvolume, named after the subvolume, such as `@home`. A `/` in the subvolume's name is written as `~`.
+	- A snapshot is `<bsnaps>/<subvolume>/<name>`, and it's read-only.
+	- The bsnaps folder works best as its own subvolume. Then replacing the root subvolume doesn't take the snapshots with it.
+
+- A run that comes sooner after the last snapshot than the config's interval doesn't take one.
+
+### Automatic pruning
+
+- The retention plan sets how many snapshots of each frequency a target has:
+
+	| Frequency | Default
+	| :---      | :---
+	| frequent  | 9
+	| hourly    | 25
+	| daily     | 32
+	| weekly    | 5
+	| monthly   | 13
+	| yearly    | 1
+
+- The 15 minute interval is the same as zfs-auto-snapshot's, but the counts are different.
+
+- Each frequency's count is filled with the newest snapshots that are named for it or for a longer period. A `monthly` snapshot is also the first one of its day, so it's one of the 32 daily ones too.
+
+- A snapshot that any frequency counts stays. The target's other automatic snapshots are deleted.
+
+- Only a name in the automatic form is ever looked at.
+
+- Snapshots are counted rather than calendar periods. A machine that was off for a month still has its 32 daily snapshots afterward.
+
+- The newest snapshot of a target is never pruned.
+
+- A snapshot with a hold on it, or with a clone that depends on it, is skipped with a note. The run goes on with the others.
+
+- The config can also have prune rules for other snapshots, such as the ones that a retired tool left behind. A rule is written with the same filter options as the command line, and it runs after the retention plan.
+
+### Cron entry
+
+- `install` adds one entry to root's crontab, between 2 marker comments. Running it again doesn't change anything, and `uninstall` removes only what's between the markers.
+
+- The entry runs `auto --quiet` every 15 minutes. The minutes are written as `0,15,30,45`, since older Solaris crons don't read `*/15`.
+
+- `install` says so when it finds zfs-auto-snapshot's cron files, since both would then snapshot the same datasets.
+
+- A lock stops 2 runs from working at the same time. `auto` exits quietly when it finds the lock taken, and a manual command waits for it.
+
+### Config file
+
+- The config is `/etc/tuksnap/config.shcl`. `auto` and `prune` need it, and the manual commands work without one.
+
+- This is a sketch, and the names may change:
+
+	~~~text
+	interval: 15min
+
+	keep:
+		frequent: 9
+		hourly: 25
+		daily: 32
+		weekly: 5
+		monthly: 13
+		yearly: 1
+
+	zfs: tank/home
+		recursive: yes
+
+	zfs: tank/vm
+		keep:
+			frequent: 0
+			hourly: 6
+
+	btrfs: /
+		subvolumes: ["@", "@home"]
+
+	prune: old-auto-snap
+		filter: ["--inc", "*_zfs-auto-snap_*", "--older-than", "60d"]
+	~~~
+
+- Each `zfs` or `btrfs` entry is a target. A `keep` under a target replaces the top one's counts for that target.
+
+### Other snapshot tools
+
+- On ZFS, another tool's snapshots are in the same list as tuksnap's own. The `tuksnap_` label tells them apart.
+
+- On Btrfs, `list` and `delete` take any folder of snapshots, whatever layout it's in.
+
+- Snapper puts each snapshot in a numbered folder with an `info.xml` beside it. Deleting one cleanly means removing all of that, so Snapper's layout comes after version 1.
+
+### Output
+
+- A blank line goes between the parts of the output, and never 2 in a row.
+
+- The last line before the prompt comes back is blank, except after `--version`.
+
+- Errors go to stderr, and a command that failed exits with a code other than 0.
+
+## Architecture
+
+### Software stack
+
+- It's written in Go, standard library first. The Go version is in `.go-version`.
+
+- The config is read with shcl 3.
+
+- The regular expression filters use Go's `regexp`.
+
+- It has an option parser of its own, as link-doctor and flisty do. The libraries don't do the one-dash forms, the shortened names, or options whose order matters.
+
+- At run time it needs `zfs` and `zpool`, or `btrfs`. `install` also needs `crontab`.
+
+### Folder structure
+
+| Path                    | What
+| :---                    | :---
+| `source/cmd/tuksnap/`   | The command: options, help, and output.
+| `source/filter/`        | The filter options, their grouping, and `--explain`.
+| `source/retain/`        | The retention plan.
+| `source/zfs/`           | Everything that runs `zfs` or `zpool`.
+| `source/btrfs/`         | Everything that runs `btrfs`, and the bsnaps layout.
+| `cicd/`                 | The pipeline script, its settings, and the regression suite.
+| `project/`              | This file and the backlog.
+| `assets/`               | Images and other static files.
+
+### Logical code structure
+
+- Each file system is behind one small interface, which lists snapshots, creates one, deletes some, says what a delete would free, and rolls back. Everything above it is the same for ZFS and Btrfs.
+
+- A snapshot is one record with its full name, its target, when it was made, its size if that's known, and whether it's held, cloned, or read-only.
+
+- The filters and the retention plan are given a list of snapshots and a time, and they give back the ones to delete. They never run a command, so they can be tested without a file system.
+
+- On Btrfs a layout says where a subvolume's snapshots go, and how to find them again. bsnaps is the only layout in version 1.
+
+### Data flow
+
+1. The options and the config give the targets, and either the filters or the retention plan.
+
+2. Every snapshot under the targets is listed in one call.
+
+3. The filters or the plan mark the ones to delete.
+
+4. A manual command shows its preview and asks.
+
+5. The marked ones are deleted, in one call per dataset on ZFS. A snapshot that can't be deleted is reported, and the rest still go.
+
+A run doesn't save anything for the next one. Each run reads what it needs from the file system.
+
+## Direction decisions
+
+- One stream of snapshots per target was chosen over a snapshot for each frequency that's due. That needs a schedule for every frequency, and it makes copies of the same moment, such as 5 at midnight on the first of a month. `zfs-snap-rotate.bash` already works with one stream.
+
+- The frequency is written in the name, so `ls` and `zfs list` show what each snapshot is for. It's set when the snapshot is taken, and a later run never renames it.
+
+- The `tuksnap_` label is fixed, rather than set in the config. A config change can't then leave older snapshots outside the automatic form, and `create` can always refuse it.
+
+- The file systems' own commands were chosen over libzfs and ioctls. The commands are the stable interface on every platform, and a binary without cgo can be cross-compiled.
+
+- Root's crontab was chosen over `/etc/cron.d` files and systemd timers. Every supported system has `crontab`, and the other 2 aren't on all of them.
+
+- The cron entry is always the same, and the interval is in the config. Writing the interval into the entry too would store it twice, and a config edit would then need a reinstall.
+
+- A lock was chosen over turning the cron files off during a manual delete, which is what `x9zfs-snap-destroy` does. A run that was interrupted would leave them off.
+
+- A run doesn't save anything for the next one. A state file could disagree with the file system, so everything is read from the file system instead.
+
+- The bsnaps layout was kept as the Btrfs default, over Snapper's numbered folders. A bsnaps name sorts by date, and says what it is without a metadata file beside it.
+
+- The subvolume behind a bsnaps folder is asked of Btrfs. `x9bsnaps_create` works it out from the folder's name, which goes wrong for a subvolume whose name doesn't follow its mount path.
+
+- Go's `regexp` was chosen over regexp2, which flisty and link-doctor use. It runs in linear time, and `--exc` does what lookaround was needed for.
+
+- A prune rule in the config is written with the command line's filter options, rather than in a config syntax of its own. There's one parser to test, and `--explain` works on a rule too.
+
+- `--quiet` doesn't answer the question that `delete` asks. In the old scripts it did, which made it easy to delete without looking.
+
+- A rollback keeps the current state as a clone, rather than running a plain `zfs rollback`. The plain one destroys the newer snapshots, and the state it rolled back from is gone for good.
+
+- `--and` and `--or` at the same level are an error, rather than `and` going first. Not everyone remembers which one goes first, and a wrong guess here deletes snapshots.
+
+- Names start with a key in UTC, then the local time and its offset. Local time alone doesn't sort right in the hour that repeats when daylight saving ends, and a name in UTC alone is hard to read. A `+` isn't allowed in a ZFS name, so the offset's sign is a letter.
+
+- The snapshots that the older scripts made don't have the key, so automatic pruning leaves them alone. A prune rule in the config can delete them.
+
+## Risks
+
+| Risk                                                                | What limits it
+| :---                                                                | :---
+| A snapshot that was wanted gets deleted.                            | Automatic pruning only looks at its own names. A manual delete previews, warns, and asks. Holds are respected, and `--dry-run` works on every command.
+| The clock is wrong, or it jumps.                                    | Snapshots are counted rather than periods, and the newest snapshot is always kept, so a jump can't empty a target. A clock before 2000 stops `auto` from taking any.
+| A run is slow with thousands of snapshots.                          | There's one list call per run, deletes are batched per dataset, and the lock stops runs from piling up.
+| `zfs` or `btrfs` prints differently on another version or platform. | Only the output modes meant for scripts are parsed, and the tests have each platform's output.
+| A replication tool loses the snapshot that both of its sides have.  | The replication tool can put a hold on that snapshot, and a held snapshot is skipped.
+| Another tool is scheduled on the same datasets.                     | The `tuksnap_` label tells the names apart, and `install` says what it found.
+
+## Testing
+
+- Go unit tests check the option parser, the filter grouping, and `--explain`. A generator that knows the filter grammar also feeds them random option lists.
+
+- The retention plan is tested with a clock that the test sets. The cases include a daylight saving change, a time zone change, a year end, week 53, gaps, and a clock that's wrong.
+
+- Another check runs the plan over generated snapshot lists. It fails if the plan ever picks the newest snapshot, or a name outside the automatic form.
+
+- Stand-in `zfs` and `btrfs` commands store their snapshots in a scratch folder. With them the whole program runs without root, cron install included.
+
+- The same cases then run on real ZFS and Btrfs file systems, which are made on scratch image files. That needs root, so it's done in a VM, and never on a pool that has data on it.
+
+- Every test has an ID. The pipeline is `cicd/cicd.bash`, with the stages and flags that the sister projects use.
+
+## Plan
+
+1. The filters, `--explain`, and `list` on ZFS.
+
+2. `create` and `delete` on ZFS, with the preview.
+
+3. The retention plan, `auto`, `prune`, and the cron entry.
+
+4. Btrfs, with the bsnaps layout.
+
+5. `rollback` on ZFS.
+
+6. Version 1.0.0-rc.1, on Linux and Intel.
+
+7. After that come macOS, FreeBSD, and illumos, each on x86_64 and ARM64. Then come Snapper's layout and Btrfs rollback.
+
+## Needs more thought
+
+- A `--not` at the very start doesn't follow an `--and` or `--or`, so it doesn't have a level. It could negate the first group only, or it could be an error.
+
+- Should a manual command run itself again under `sudo`, as the old scripts do, or stop and say that it needs root?
+
+- Sizes on Btrfs without quotas aren't settled. `btrfs filesystem du` can work them out, but it's slow on a big subvolume.
+
+- How `rollback` keeps the current state on ZFS isn't worked out. A plain `zfs rollback` destroys every snapshot newer than the one named, and a clone of one of those stops it. Renaming the dataset aside and cloning the old snapshot back under its name keeps everything, but it changes which dataset the snapshots belong to, and mount points and child datasets need care.
+
+- What `rollback` should do on Btrfs isn't worked out. Replacing a mounted subvolume needs a remount or a reboot.
+
+- Should snapshots also be made in Snapper's layout, or should it only be read?
+
+- A snapshot could be skipped when nothing was written since the last one, as zfs-auto-snapshot's `--min-size` does. It would shorten the list, but then a day's `daily` snapshot might not be from its first run.
+
+## References
+
+- The scripts this replaces: zfs-auto-snapshot, `x9zfs-snap-list`, `x9zfs-snap-create`, `x9zfs-snap-destroy`, `x9zfs-snap-rollback-to`, `x9bsnaps_create`, `x9bsnaps_delete`, and `zfs-snap-rotate.bash`.
+
+- [zfs-auto-snapshot](https://github.com/zfsonlinux/zfs-auto-snapshot), for the 15 minute schedule.
+
+- [Snapper](http://snapper.io/), [btrbk](https://github.com/digint/btrbk), and [sanoid](https://github.com/jimsalterjrs/sanoid), for how other tools name, place, and keep snapshots.
+
+- link-doctor and flisty, for the option parser and the filter options.
