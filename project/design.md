@@ -170,12 +170,13 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 
 - 2 `--inc` options next to each other both have to match.
 
-- `--re-inc[lude][-g[lob]][=]PATTERN` and `--re-inc[lude]-r[egex][=]PATTERN` widen the list instead. They put back every snapshot that matches, whichever option in the group dropped it. The options after one still narrow what it put back:
-	- `--inc '*_tuksnap_hourly' --exc '*_202611*' --re-inc '*_20261115-*'` keeps the hourly snapshots and drops November. It then puts back everything from November 15, the daily and manual ones too.
-	- `--inc '*_tuksnap_hourly' --and --exc '*_202611*' --re-inc '*_20261115-*'` puts back only the hourly ones from November 15, since `--and` keeps the second group from reaching past the first. Brackets around the second group do the same.
-	- `--inc '*_tuksnap_hourly' --older-than 30d --re-inc '*_20261115-*'` keeps the hourly snapshots older than 30 days, plus everything from November 15.
-	- A `--re-inc` that's first in its group is an error, since nothing has been dropped yet.
-	- This is powerful but risky with `delete`, where an `--exc` or an age or size option is what protects a snapshot. `--older-than 60d --re-inc '*_zfs-auto-snap_*'` deletes every snapshot older than 60 days, plus every zfs-auto-snapshot one, whatever its age. Splitting the filters into groups with `--and` and `--or`, or with brackets, limits what a `--re-inc` reaches. `--explain` shows the grouping, and the `delete` preview warns about each `--re-inc`.
+- `--widen` goes before a filter option or a `[`, and makes it widen the list instead. It puts back every snapshot that the filter matches, whichever option in the group dropped it. The options after it still narrow what it put back:
+	- `--inc '*_tuksnap_hourly' --exc '*_202611*' --widen --inc '*_20261115-*'` keeps the hourly snapshots and drops November. It then puts back everything from November 15, the daily and manual ones too.
+	- `--inc '*_tuksnap_hourly' --and --exc '*_202611*' --widen --inc '*_20261115-*'` puts back only the hourly ones from November 15, since `--and` keeps the second group from reaching past the first. Brackets around the second group do the same.
+	- `--inc '*_tuksnap_hourly' --exc '*_202611*' --widen [ --inc '*_20261115-*' --larger-than 1GB ]` puts back only what's from November 15 and larger than 1 GB.
+	- `--widen` and `--or` differ only in what the options after them work on. `--inc '*_daily' --widen --inc '*_weekly' --older-than 60d` keeps the daily and the weekly snapshots older than 60 days. With `--or` there, `--older-than` is in the second group, so it keeps every daily snapshot, plus the weekly ones older than 60 days.
+	- A `--widen` goes before a `--not`. One that's first in its group is an error, since nothing has been dropped yet.
+	- This is powerful but risky with `delete`, where an `--exc` or an age or size option is what protects a snapshot. `--older-than 60d --widen --inc '*_zfs-auto-snap_*'` deletes every snapshot older than 60 days, plus every zfs-auto-snapshot one, whatever its age. Splitting the filters into groups with `--and` and `--or`, or with brackets, limits what a `--widen` reaches. `--explain` shows the grouping, and the `delete` preview warns about each `--widen`.
 
 - `--explain` prints the filters with a bracket pair around every group, and doesn't do anything else:
 
@@ -197,7 +198,7 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 	- How many there are, and the oldest and the newest.
 	- How much space the delete frees. On ZFS the total comes from ZFS's own dry run, since snapshots that share blocks free more together than their sizes add up to.
 	- A warning for each snapshot that looks out of place.
-	- A warning for each `--re-inc`, with how many snapshots it put back.
+	- A warning for each `--widen`, with how many snapshots it put back.
 
 - It then asks whether to go on. `--yes` skips the question, and `--quiet` doesn't. When there's nobody to ask, and `--yes` wasn't given, it stops without deleting.
 
@@ -447,7 +448,7 @@ A run doesn't save anything for the next one. Each run reads what it needs from 
 
 - Go's `regexp` was chosen over regexp2, which flisty and link-doctor use. It runs in linear time, and `--exc` does what lookaround was needed for.
 
-- `--inc` always narrows and `--re-inc` widens, as flisty's `--include` and `--re-include` do. An earlier draft had one `--inc` do both, by where it sat in its group. That made a long line hard to read back.
+- `--inc` always narrows, and `--widen` in front of a filter makes it widen. flisty has a separate `--re-include` option for that, which takes only a pattern. `--widen` works on an age, a size, or a bracket too. An earlier draft had one `--inc` do both, by where it sat in its group. That made a long line hard to read back.
 
 - A prune rule in the config is written with the command line's filter options, rather than in a config syntax of its own. There's one parser to test, and `--explain` works on a rule too.
 
