@@ -19,8 +19,8 @@ A dataset's snapshots will look like this (with one manually created one at the 
 
 ~~~text
 tank/home@0s7k7zg_20261101-000000_utcm0700_tuksnap_monthly
-tank/home@0s7kakw_20261101-004500_utcm0700_tuksnap_frequent
 tank/home@0s7kbg0_20261101-010000_utcm0700_tuksnap_hourly
+tank/home@0s7ke4c_20261101-014500_utcm0700_tuksnap_frequent
 tank/home@0s7kf0g_20261101-010000_utcm0800_tuksnap_hourly
 tank/home@0s7sxcf_20261103-114207_utcm0800_before-kernel-upgrade
 ~~~

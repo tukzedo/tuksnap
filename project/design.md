@@ -206,13 +206,13 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 	~~~text
 	0s7gkkg_20261031-000000_utcm0700_tuksnap_daily
 	0s7k7zg_20261101-000000_utcm0700_tuksnap_monthly
-	0s7kakw_20261101-004500_utcm0700_tuksnap_frequent
 	0s7kbg0_20261101-010000_utcm0700_tuksnap_hourly
+	0s7ke4c_20261101-014500_utcm0700_tuksnap_frequent
 	0s7kf0g_20261101-010000_utcm0800_tuksnap_hourly
 	0s7sxcf_20261103-114207_utcm0800_before-kernel-upgrade
 	~~~
 
-- The key is the number of seconds since 2000-01-01 00:00 UTC, in lower-case Crockford base 32, padded with zeros to 7 digits. It makes the names sort in the order they were taken, even across a daylight saving or time zone change. With 7 digits the key lasts until the year 3088.
+- The key is the number of seconds since 2000-01-01 00:00 UTC, in lower-case Crockford base 32, padded with zeros to 7 digits. It makes the names sort in the order they were taken, even across a daylight saving or time zone change. In the example the 01:45 snapshot sorts before the second 01:00 one, since that 01:00 came an hour later in UTC. With 7 digits the key lasts until the year 3088.
 
 - The date and time are local, so they're easy to read.
 
