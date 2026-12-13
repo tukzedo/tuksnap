@@ -170,7 +170,7 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 	- `--inc '*_tuksnap_hourly' --exc '*_202611*' --inc '*_20261115-*'` keeps the hourly snapshots and drops November. It then puts back everything from November 15, the daily and manual ones too.
 	- `--inc '*_tuksnap_hourly' --and --exc '*_202611*' --inc '*_20261115-*'` puts back only the hourly ones from November 15, since `--and` keeps the second group from reaching past the first.
 	- `--inc '*_tuksnap_hourly' --older-than 30d --inc '*_20261115-*'` keeps the hourly snapshots older than 30 days, plus everything from November 15.
-	- This is powerful but risky with `delete`, where an `--exc` or an age or size option is what protects a snapshot. `--older-than 60d --inc '*_zfs-auto-snap_*'` deletes every snapshot older than 60 days, plus every zfs-auto-snapshot one, whatever its age. Splitting the filters into groups with `--and[n]` and `--or[n]` limits what a widening `--inc` reaches, and `--explain` and the preview show the result before anything is deleted.
+	- This is powerful but risky with `delete`, where an `--exc` or an age or size option is what protects a snapshot. `--older-than 60d --inc '*_zfs-auto-snap_*'` deletes every snapshot older than 60 days, plus every zfs-auto-snapshot one, whatever its age. Splitting the filters into groups with `--and[n]` and `--or[n]` limits what a widening `--inc` reaches. `--explain` shows the grouping, and the `delete` preview warns about each `--inc` that widened.
 
 - 2 `--inc` options right next to each other are an error. They could mean both have to match, or either one, so they have to be written with `--and[n]` or `--or[n]` between them. Any other option between them is a break, and then the second one widens.
 
@@ -195,6 +195,7 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 	- How many there are, and the oldest and the newest.
 	- How much space the delete frees. On ZFS the total comes from ZFS's own dry run, since snapshots that share blocks free more together than their sizes add up to.
 	- A warning for each snapshot that looks out of place.
+	- A warning for each `--inc` that widened the list, with how many snapshots it put back.
 
 - It then asks whether to go on. `--yes` skips the question, and `--quiet` doesn't. When there's nobody to ask, and `--yes` wasn't given, it stops without deleting.
 
