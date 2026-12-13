@@ -72,6 +72,7 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 	- It's safe by default. Automatic pruning only deletes snapshots that tuksnap made, unless a rule in the config names others. A manual delete shows what it'll delete and asks first.
 	- Filters are short for the common case, and can still say nested and/or logic.
 	- It gets along with Snapper, zfs-auto-snapshot, sanoid, and similar tools on the same file system. They don't have to understand its names, and it doesn't break theirs.
+	- It works on its own. It's part of tukzedo, but it doesn't need any of the rest of it.
 	- It's one static binary for Linux, the BSDs, illumos, and macOS, on Intel and ARM.
 
 - Non-goals:
@@ -101,7 +102,7 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 
 - Version 1.0.0-rc.1 is for Linux on Intel. The other systems come after it.
 
-- Snapshot counts get large. With the default plan a dataset has up to 79 automatic snapshots, so a pool with 50 datasets has about 4,000. A run has to list them in one call, rather than one call per dataset.
+- Snapshot counts get large. With the default plan a dataset has up to 85 automatic snapshots, so a pool with 50 datasets has over 4,000. A run has to list them in one call, rather than one call per dataset.
 
 - The file systems limit what's known about space. ZFS knows how much each snapshot uses alone. Btrfs only knows it with quotas turned on, and quotas slow some workloads down.
 
@@ -123,7 +124,9 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 
 - `list`, `delete`, and `rollback` work on any snapshot, whoever made it.
 
-- `rollback` on ZFS destroys every snapshot newer than the one named, so it lists them and asks first. Btrfs rollback isn't in version 1.
+- `rollback` keeps the current state as a clone first, so a rollback can be undone. Nothing gets copied, so it takes a second however big the dataset is.
+
+- It lists what it'll change and asks first. Btrfs rollback isn't in version 1.
 
 ### Common options
 
@@ -227,7 +230,7 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 
 - A snapshot is named for the longest period that it's the first snapshot in. The first run of a new month is `monthly`, and a run that doesn't start a new hour is `frequent`.
 	- Only the target's own automatic snapshots count.
-	- A frequency that's set to keep 0 is skipped. With the default counts the first run of a year is `monthly`.
+	- A frequency that's set to keep 0 is skipped. With `yearly` set to 0, the first run of a year is `monthly`.
 	- Periods follow local time, and a week runs Monday to Sunday. An hour starts at each :00, so the hour that repeats in the fall counts as 2.
 
 - On ZFS the full name is `<dataset>@<name>`:
@@ -248,22 +251,22 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 
 	| Frequency | Default
 	| :---      | :---
-	| frequent  | 4
-	| hourly    | 24
-	| daily     | 31
-	| weekly    | 8
-	| monthly   | 12
-	| yearly    | 0
+	| frequent  | 9
+	| hourly    | 25
+	| daily     | 32
+	| weekly    | 5
+	| monthly   | 13
+	| yearly    | 1
 
-- The defaults are zfs-auto-snapshot's, which also snapshots every 15 minutes.
+- The 15 minute interval is the same as zfs-auto-snapshot's, but the counts are different.
 
-- Each frequency's count is filled with the newest snapshots that are named for it or for a longer period. A `monthly` snapshot is also the first one of its day, so it's one of the 31 daily ones too.
+- Each frequency's count is filled with the newest snapshots that are named for it or for a longer period. A `monthly` snapshot is also the first one of its day, so it's one of the 32 daily ones too.
 
 - A snapshot that any frequency counts stays. The target's other automatic snapshots are deleted.
 
 - Only a name in the automatic form is ever looked at.
 
-- Snapshots are counted rather than calendar periods. A machine that was off for a month still has its 31 daily snapshots afterward.
+- Snapshots are counted rather than calendar periods. A machine that was off for a month still has its 32 daily snapshots afterward.
 
 - The newest snapshot of a target is never pruned.
 
@@ -291,12 +294,12 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 	interval: 15min
 
 	keep:
-		frequent: 4
-		hourly: 24
-		daily: 31
-		weekly: 8
-		monthly: 12
-		yearly: 0
+		frequent: 9
+		hourly: 25
+		daily: 32
+		weekly: 5
+		monthly: 13
+		yearly: 1
 
 	zfs: tank/home
 		recursive: yes
@@ -410,6 +413,8 @@ A run doesn't save anything for the next one. Each run reads what it needs from 
 
 - `--quiet` doesn't answer the question that `delete` asks. In the old scripts it did, which made it easy to delete without looking.
 
+- A rollback keeps the current state as a clone, rather than running a plain `zfs rollback`. The plain one destroys the newer snapshots, and the state it rolled back from is gone for good.
+
 - `--and` and `--or` at the same level are an error, rather than `and` going first. Not everyone remembers which one goes first, and a wrong guess here deletes snapshots.
 
 - Names start with a key in UTC, then the local time and its offset. Local time alone doesn't sort right in the hour that repeats when daylight saving ends, and a name in UTC alone is hard to read. A `+` isn't allowed in a ZFS name, so the offset's sign is a letter.
@@ -455,7 +460,7 @@ A run doesn't save anything for the next one. Each run reads what it needs from 
 
 6. Version 1.0.0-rc.1, on Linux and Intel.
 
-7. After that come FreeBSD, ARM, illumos, and macOS, then Snapper's layout and Btrfs rollback.
+7. After that come macOS, FreeBSD, and illumos, each on x86_64 and ARM64. Then come Snapper's layout and Btrfs rollback.
 
 ## Needs more thought
 
@@ -464,6 +469,8 @@ A run doesn't save anything for the next one. Each run reads what it needs from 
 - Should a manual command run itself again under `sudo`, as the old scripts do, or stop and say that it needs root?
 
 - Sizes on Btrfs without quotas aren't settled. `btrfs filesystem du` can work them out, but it's slow on a big subvolume.
+
+- How `rollback` keeps the current state on ZFS isn't worked out. A plain `zfs rollback` destroys every snapshot newer than the one named, and a clone of one of those stops it. Renaming the dataset aside and cloning the old snapshot back under its name keeps everything, but it changes which dataset the snapshots belong to, and mount points and child datasets need care.
 
 - What `rollback` should do on Btrfs isn't worked out. Replacing a mounted subvolume needs a remount or a reboot.
 
@@ -475,7 +482,7 @@ A run doesn't save anything for the next one. Each run reads what it needs from 
 
 - The scripts this replaces: zfs-auto-snapshot, `x9zfs-snap-list`, `x9zfs-snap-create`, `x9zfs-snap-destroy`, `x9zfs-snap-rollback-to`, `x9bsnaps_create`, `x9bsnaps_delete`, and `zfs-snap-rotate.bash`.
 
-- [zfs-auto-snapshot](https://github.com/zfsonlinux/zfs-auto-snapshot), for the default schedule and counts.
+- [zfs-auto-snapshot](https://github.com/zfsonlinux/zfs-auto-snapshot), for the 15 minute schedule.
 
 - [Snapper](http://snapper.io/), [btrbk](https://github.com/digint/btrbk), and [sanoid](https://github.com/jimsalterjrs/sanoid), for how other tools name, place, and keep snapshots.
 
