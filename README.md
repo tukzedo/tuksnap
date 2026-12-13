@@ -11,7 +11,7 @@
 
 <!-- ![Release](https://img.shields.io/github/v/release/tukzedo/tuksnap?include_prereleases) -->
 
-tuksnap takes ZFS and Btrfs snapshots on a schedule from one cron entry, and prunes them on a grandfather-father-son plan. It also lists, creates, deletes, and rolls back snapshots by hand, with filters that pick which ones.
+tuksnap takes ZFS and Btrfs snapshots on a schedule from one cron entry, and prunes them on a grandfather-father-son plan. It also lists, creates, deletes, and rolls back snapshots by hand, with filters that pick which ones. Rolling back to a snapshot is instant, where a restore from a backup can take hours or days.
 
 It's written in Go, and it's part of [tukzedo](https://github.com/tukzedo/tukzedo-linux). A dataset's snapshots will look like this, with one hand-named one at the end:
 
@@ -30,6 +30,7 @@ tank/home@0s7sxcf_20261103-114207_utcm0800_before-kernel-upgrade
 
 - [Status](#status)
 - [Is this for you](#is-this-for-you)
+- [Snapshots and backups](#snapshots-and-backups)
 - [What it'll do](#what-itll-do)
 	- [Automatic snapshots](#automatic-snapshots)
 	- [Filters](#filters)
@@ -60,7 +61,19 @@ The first release candidate is planned for Linux on Intel. FreeBSD, ARM, illumos
 
 - An older tool left a pile of snapshots behind, and you want them gone by a rule instead of one at a time.
 
-It doesn't copy snapshots to another pool or host, so for that look at syncoid or btrbk. It isn't a backup either, since a snapshot on the same disks as the data is lost with them. If you're only on Btrfs and want your snapshots in the boot menu, Snapper does that and tuksnap won't.
+It doesn't copy snapshots to another pool or host, so for that look at syncoid or btrbk. If you're only on Btrfs and want your snapshots in the boot menu, Snapper does that and tuksnap won't.
+
+## Snapshots and backups
+
+Say a huge folder gets deleted by accident. A restore from an offsite or cloud backup can take days or weeks, and one from a backup on the LAN can still take hours or days. A restore from a snapshot is instant.
+
+- Rolling back to a snapshot, or making a clone of one, takes a second no matter how big the data is. Nothing gets copied, because the snapshot's blocks are already on the disk.
+
+- Taking a snapshot is instant too, and it doesn't use any space until files change. So they can be taken every 15 minutes, where most backups run once a day. A mistake costs 15 minutes of work at most.
+
+- A rollback throws away everything written after the snapshot. To get one folder back without losing other work, copy it out of the snapshot instead. That's a normal copy from the same disk, which is still a lot faster than pulling it over a network.
+
+Snapshots don't replace backups, though. They're on the same disks as the data, so a dead pool or a stolen machine takes them along with everything else.
 
 ## What it'll do
 
