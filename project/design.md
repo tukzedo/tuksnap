@@ -156,33 +156,35 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 
 - A run of filter options without an `--and` or `--or` between them is a group. Each group starts from the full list.
 
-- `--and` and `--or` go between 2 groups. `--not` right after one of them negates the group that follows.
+- `--and` and `--or` go between 2 groups. `--and` keeps the snapshots that both picked, and `--or` keeps the ones that either picked.
 
-- `--and` and `--or` can have a level from 1 to 99, as in `--and2` or `--or7`, and then they work like parentheses:
-	- `--or1` is the same as `--or`.
-	- A higher level is a wider grouping. `A --or B --and2 C --or D` means `(A or B) and (C or D)`.
-	- The levels don't have to be used in order, and numbers can be skipped.
-	- A `--not` after one of them negates everything up to the next `--and` or `--or` of that level or higher.
+- `[` and `]` go around filters, and work the way parentheses do in math:
+	- Each one is its own argument, with a space on both sides.
+	- What's inside starts from the full list, and then counts as one filter option. `--inc A [ --inc B --or --inc C ]` keeps the snapshots that match `A`, and also match `B` or `C`.
+	- They can be nested.
+	- `--begin` and `--end` mean the same as `[` and `]`. They're for a shell that reads a bracket as its own syntax, such as Nushell or xonsh.
 
-- Grouping that can be read 2 ways is an error. `A --or B --and C` is one, and it has to be written as `A --or B --and2 C` or as `A --or2 B --and C`.
+- `--not` goes before a filter option or a `[`, and negates only that.
 
-- An `--inc` that's first in its group narrows, as above. An `--inc` after any other option in the group widens the list instead. It puts back every snapshot in the group's input that matches, whichever option dropped it:
-	- `--inc '*_tuksnap_hourly' --exc '*_202611*' --inc '*_20261115-*'` keeps the hourly snapshots and drops November. It then puts back everything from November 15, the daily and manual ones too.
-	- `--inc '*_tuksnap_hourly' --and --exc '*_202611*' --inc '*_20261115-*'` puts back only the hourly ones from November 15, since `--and` keeps the second group from reaching past the first.
-	- `--inc '*_tuksnap_hourly' --older-than 30d --inc '*_20261115-*'` keeps the hourly snapshots older than 30 days, plus everything from November 15.
-	- This is powerful but risky with `delete`, where an `--exc` or an age or size option is what protects a snapshot. `--older-than 60d --inc '*_zfs-auto-snap_*'` deletes every snapshot older than 60 days, plus every zfs-auto-snapshot one, whatever its age. Splitting the filters into groups with `--and[n]` and `--or[n]` limits what a widening `--inc` reaches. `--explain` shows the grouping, and the `delete` preview warns about each `--inc` that widened.
+- Using both `--and` and `--or` is an error, unless brackets say which goes first. `A --or B --and C` has to be written as `[ A --or B ] --and C` or as `A --or [ B --and C ]`.
 
-- 2 `--inc` options right next to each other are an error. They could mean both have to match, or either one, so they have to be written with `--and[n]` or `--or[n]` between them. Any other option between them is a break, and then the second one widens.
+- 2 `--inc` options next to each other both have to match.
 
-- `--explain` prints the filters with parentheses in place of the `--and` and `--or` options, and doesn't do anything else:
+- `--re-inc[lude][-g[lob]][=]PATTERN` and `--re-inc[lude]-r[egex][=]PATTERN` widen the list instead. They put back every snapshot that matches, whichever option in the group dropped it. The options after one still narrow what it put back:
+	- `--inc '*_tuksnap_hourly' --exc '*_202611*' --re-inc '*_20261115-*'` keeps the hourly snapshots and drops November. It then puts back everything from November 15, the daily and manual ones too.
+	- `--inc '*_tuksnap_hourly' --and --exc '*_202611*' --re-inc '*_20261115-*'` puts back only the hourly ones from November 15, since `--and` keeps the second group from reaching past the first. Brackets around the second group do the same.
+	- `--inc '*_tuksnap_hourly' --older-than 30d --re-inc '*_20261115-*'` keeps the hourly snapshots older than 30 days, plus everything from November 15.
+	- A `--re-inc` that's first in its group is an error, since nothing has been dropped yet.
+	- This is powerful but risky with `delete`, where an `--exc` or an age or size option is what protects a snapshot. `--older-than 60d --re-inc '*_zfs-auto-snap_*'` deletes every snapshot older than 60 days, plus every zfs-auto-snapshot one, whatever its age. Splitting the filters into groups with `--and` and `--or`, or with brackets, limits what a `--re-inc` reaches. `--explain` shows the grouping, and the `delete` preview warns about each `--re-inc`.
+
+- `--explain` prints the filters with a bracket pair around every group, and doesn't do anything else:
 
 	~~~text
 	tuksnap delete --inc '*_zfs-auto-snap_*' --older-than 60d \
-	    --or2 --inc-regex '@before-' --larger-than 10GB \
-	    --and --not --inc '*keep*' --explain
+	    --or --inc-regex '@before-' --larger-than 10GB --exc '*keep*' --explain
 
-	(--inc '*_zfs-auto-snap_*' --older-than 60d)
-	or ((--inc-regex '@before-' --larger-than 10GB) and not (--inc '*keep*'))
+	[ --inc '*_zfs-auto-snap_*' --older-than 60d ]
+	--or [ --inc-regex '@before-' --larger-than 10GB --exc '*keep*' ]
 	~~~
 
 - `delete` without any filter is an error.
@@ -191,11 +193,11 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 
 - Unless `--quiet` is given, `delete` first shows:
 	- The snapshots it'll delete.
-	- The filters with parentheses, when `--and` or `--or` was used.
+	- The filters with a bracket pair around every group, when `--and`, `--or`, or a bracket was used.
 	- How many there are, and the oldest and the newest.
 	- How much space the delete frees. On ZFS the total comes from ZFS's own dry run, since snapshots that share blocks free more together than their sizes add up to.
 	- A warning for each snapshot that looks out of place.
-	- A warning for each `--inc` that widened the list, with how many snapshots it put back.
+	- A warning for each `--re-inc`, with how many snapshots it put back.
 
 - It then asks whether to go on. `--yes` skips the question, and `--quiet` doesn't. When there's nobody to ask, and `--yes` wasn't given, it stops without deleting.
 
@@ -445,7 +447,7 @@ A run doesn't save anything for the next one. Each run reads what it needs from 
 
 - Go's `regexp` was chosen over regexp2, which flisty and link-doctor use. It runs in linear time, and `--exc` does what lookaround was needed for.
 
-- Where an `--inc` sits decides what it does. First in its group it narrows, and after any other option it widens. flisty has a separate `--re-include` option to widen, and its `--include` always narrows. 2 `--inc` options next to each other are an error in tuksnap, where flisty reads them as both having to match. `--and[n]` and `--or[n]` say which was meant.
+- `--inc` always narrows and `--re-inc` widens, as flisty's `--include` and `--re-include` do. An earlier draft had one `--inc` do both, by where it sat in its group. That made a long line hard to read back.
 
 - A prune rule in the config is written with the command line's filter options, rather than in a config syntax of its own. There's one parser to test, and `--explain` works on a rule too.
 
@@ -455,7 +457,9 @@ A run doesn't save anything for the next one. Each run reads what it needs from 
 
 - In version 1, root is rolled back from a rescue system, rather than set up to switch at the next boot. The switch needs the same boot loader work as boot environments, which come in version 2.
 
-- `--and` and `--or` at the same level are an error, rather than `and` going first. Not everyone remembers which one goes first, and a wrong guess here deletes snapshots.
+- Using both `--and` and `--or` without brackets is an error, rather than `and` going first. Not everyone remembers which one goes first, and a wrong guess here deletes snapshots.
+
+- `[` and `]` group the filters, rather than parentheses, or numbered levels such as `--and2`. A `(` has to be escaped or quoted in every shell. A lone `[` gets through bash, zsh, fish, sh, csh, tcsh, and PowerShell as typed. `{` doesn't, in zsh, fish, or PowerShell. Nushell and xonsh read `[` as the start of a list, so `--begin` and `--end` work everywhere.
 
 - Names start with a key in UTC, then the local time and its offset. Local time alone doesn't sort right in the hour that repeats when daylight saving ends, and a name in UTC alone is hard to read. A `+` isn't allowed in a ZFS name, so the offset's sign is a letter.
 
@@ -506,8 +510,6 @@ A run doesn't save anything for the next one. Each run reads what it needs from 
 8. Version 2, with boot environments.
 
 ## Needs more thought
-
-- A `--not` at the very start doesn't follow an `--and` or `--or`, so it doesn't have a level. It could negate the first group only, or it could be an error.
 
 - Should a manual command run itself again under `sudo`, as the old scripts do, or stop and say that it needs root?
 
