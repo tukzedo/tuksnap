@@ -23,3 +23,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 -->
 
 ## vNEXT
+
+### Added
+
+- Every command takes `--version`, `--help`, `--about`, and `--donate`. The version is 1.0.0-alpha.1.

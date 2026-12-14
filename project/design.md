@@ -123,6 +123,12 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 | `install`, `uninstall` | Adds or removes the cron entry.
 
 - An argument without a dash names what to work on, such as a pool, a dataset, or a Btrfs mount point.
+	- `create` needs at least one. `list` and `delete` take any number, and none means all of them.
+	- `rollback` takes one, which names the snapshot to go back to. On ZFS that's `pool/dataset@snapshot`, and on Btrfs it's the snapshot's path.
+	- `auto`, `prune`, `install`, and `uninstall` don't take any, since their targets come from the config.
+	- An empty one is an error.
+
+- `create --desc[ription][=]TEXT` gives the description. It's an option, since an argument without a dash is a target.
 
 - `list`, `delete`, and `rollback` work on any snapshot, whoever made it.
 
@@ -140,6 +146,8 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 
 - `--config[=]FILE` reads another config file.
 
+- `--quiet`, `--verbose`, and `--vv` can't go together, and `--config` can be given only once.
+
 ### Filters
 
 `list`, `delete`, and the config's prune rules all take the same filter options.
@@ -149,11 +157,13 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 	- `--inc[lude]-r[egex][=]PATTERN` and `--exc[lude]-r[egex][=]PATTERN` do the same with a regular expression.
 	- `--older-than[=]AGE` and `--newer-than[=]AGE` take a number and a unit, such as `36h` or `6mon`. The units are `min`, `h`, `d`, `w`, `mon`, and `y`, and the longer forms like `hours` work too.
 	- `--larger-than[=]SIZE` and `--smaller-than[=]SIZE` take a number and a unit, such as `500MB` or `2GiB`. `MB` is 1000 times 1000 bytes and `MiB` is 1024 times 1024, as in flisty.
+		- A unit can be in any case, and `B` is bytes. A size without a unit is an error.
 
 - A pattern is matched against the full name. On ZFS that's `pool/dataset@snapshot`, and on Btrfs it's the snapshot's path. A wildcard pattern has to match the whole name, and its `*` matches a `/` too, so `*/home/*` works. A regular expression can match any part of it.
 
 - An escape in a wildcard pattern is written as in shcl, with a name between 2 `◉` marks, and the character it names is never a wildcard:
 	- `◉STAR◉` is a real `*`. The other names for a pattern are `◉QUESTION_MARK◉`, `◉LEFT_BRACKET◉`, `◉RIGHT_BRACKET◉`, and `◉BACKSLASH◉`, and `◉U+2A◉` names any character by its code.
+		- `◉ESCAPE_CHAR◉` is a real `◉`. Any other name is an error, since shcl's other names are for characters a snapshot name can't have.
 	- A `\` is plain text, and never escapes.
 	- In the config, a pattern with an escape goes in backticks. shcl then hands it over as written, and tuksnap reads the escape.
 
@@ -185,7 +195,7 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 	- A `--widen` goes before a `--not`. One that's first in its group is an error, since nothing has been dropped yet.
 	- This is powerful but risky with `delete`, where an `--exc` or an age or size option is what protects a snapshot. `--older-than 60d --widen --inc '*_zfs-auto-snap_*'` deletes every snapshot older than 60 days, plus every zfs-auto-snapshot one, whatever its age. Splitting the filters into groups with `--and` and `--or`, or with brackets, limits what a `--widen` reaches. `--explain` shows the grouping, and the `delete` preview warns about each `--widen`.
 
-- `--explain` prints the filters with a bracket pair around every group, and doesn't do anything else:
+- `--explain` prints the filters with a bracket pair around every group, and doesn't do anything else. It puts `-i` or `-ni` in front of each pattern where the case changes, and prints `No filters.` when there aren't any:
 
 	~~~text
 	tuksnap delete --inc '*_zfs-auto-snap_*' --older-than 60d \
@@ -196,6 +206,7 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 	~~~
 
 - `delete` without any filter is an error.
+	- `-i`, `-ni`, a bracket, or `--explain` alone isn't a filter, since it doesn't pick anything. `delete --explain` without a filter is an error too.
 
 ### Manual delete
 
@@ -265,6 +276,9 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 - An automatic snapshot's label is `tuksnap_` and its frequency. The frequency is one of `frequent`, `hourly`, `daily`, `weekly`, `monthly`, `quarterly`, or `yearly`.
 
 - `create` puts its description where the label goes. It refuses a description that starts with `tuksnap_`, so a snapshot that was taken by hand is never pruned automatically.
+	- The check ignores case, so `TUKSNAP_hourly` is refused too.
+	- A description has only letters, digits, `_`, `-`, `.`, and `:`, which ZFS and Btrfs both allow. ZFS also allows a space, but a space in a name breaks scripts that don't quote it.
+	- It's at most 222 characters, so the whole name fits in the 255 that both file systems allow. On ZFS the dataset's name counts toward the 255 too, so the full length can only be checked once the target is known.
 
 - No snapshot is taken while the clock says it's before 2000.
 
@@ -386,7 +400,10 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 	tuksnap v1.0.0-alpha.1 build dgk5b (2026-12-13)
 	~~~
 
+	- The version is in `source/cmd/tuksnap/version.txt`, and nowhere else. A release's tag is `v` and that text.
+
 - Errors go to stderr, and a command that failed exits with a code other than 0.
+	- tuksnap exits with 2 on a bad argument, as getopt programs do.
 
 ## Architecture
 
@@ -411,6 +428,7 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 | `source/retain/`        | The retention plan.
 | `source/zfs/`           | Everything that runs `zfs` or `zpool`.
 | `source/btrfs/`         | Everything that runs `btrfs`, and the bsnaps layout.
+| `source/internal/kit/`  | Small helpers, copied from the sister projects' shared copy and never edited here.
 | `cicd/`                 | The pipeline script, its settings, and the regression suite.
 | `project/`              | This file and the backlog.
 | `assets/`               | Images and other static files.
