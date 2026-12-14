@@ -125,7 +125,7 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 
 - An argument without a dash names what to work on, such as a ZFS dataset, a Btrfs subvolume, or a path. `Targets` has the rules.
 	- `create` needs at least one, or name filters in their place. Both on one line is an error. `list` and `delete` take any number, and none means all of them.
-	- `rollback` takes one, which names the snapshot to go back to. On ZFS that's `pool/dataset@snapshot`, and on Btrfs it's the snapshot's path.
+	- `rollback` takes one, which names the snapshot to go back to. On ZFS that's `pool/dataset@snapshot`. On Btrfs it's `<label>/<subvolume>@<snapshot>`, or the snapshot's path.
 	- `auto`, `prune`, `install`, and `uninstall` don't take any, since their targets come from the config.
 	- An empty one is an error.
 
@@ -145,11 +145,14 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 - A name that starts with `/` is a path. It picks the ZFS dataset or the Btrfs subvolume mounted there, or the Btrfs subvolume at that path.
 
 - A filter pattern follows the same rule. A wildcard pattern that starts with `/` is matched against paths, and any other against names.
-	- A regular expression is matched against names, unless `--match path` comes before it. `--match name` sets it back.
+	- A regular expression is matched against names.
+	- `--match path` makes every pattern after it match paths, wildcards too. `--match name` sets it back.
 
 - `--type zfs` and `--type btrfs` limit what's picked to one kind of file system. `--type all` is the default.
 
 - `--type` and `--match` last until they're given again, or to the end of the line, as `-i` does.
+
+- A target is read as typed, and never as a pattern. When nothing has that name and it has a `*`, `?`, or `[` in it, the error says to use `--inc`.
 
 - A target is only what it names. `-r` or `--recursive` also takes in what's under every target on the line. It goes with `create`, `list`, and `delete`.
 	- On ZFS that's the dataset's children.
@@ -187,10 +190,12 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 
 - The filters are read strictly left to right, and each one works on the list so far. Nothing goes first, the way "and" goes before "or" in find.
 	- The list starts empty, and the first filter is an `--inc`, or a bracket that starts with one. When the first filter is anything else, tuksnap starts as if `--inc '*'` came before it.
+		- On a line that started that way, a later `--inc` has to say which it means. `--or --inc` adds, and `--and --inc` keeps only what matches. A bare one is an error, since `--exc '*keep*' --inc '*_hourly'` would pick nearly everything.
 	- `--inc` adds what matches, and `--exc` removes what matches.
 	- An age option, a size option, or a bracket keeps only what matches.
 	- `--or` before an age option, a size option, or a bracket makes it add what matches instead.
 	- `--and` before an `--inc` makes it keep only what matches. `--inc 'tank/*' --and --inc '*_hourly'` picks the hourly snapshots in `tank`.
+	- `--or` before an `--inc` is allowed, and means the same as the `--inc` alone.
 	- `--or` and `--and` anywhere else are errors. `--or --exc B` would add everything that doesn't match `B`, which `--or [ --inc '*' --exc B ]` says plainly.
 	- `--not` goes before an age option, a size option, or a bracket, and flips what it matches. Before `--inc` or `--exc` it's an error, which names the other option.
 	- With `--or`, the order is `--or --not`. `--not --or` is an error.
@@ -199,7 +204,8 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 - `--inc '*_hourly' --older-than 60d --inc '*_daily'` takes the hourly snapshots and keeps the ones older than 60 days. It then adds every daily snapshot, of any age.
 
 - A pattern is matched against the full name, or the full path when it starts with `/`, as `Targets` says. A wildcard pattern has to match the whole of it, and its `*` matches a `/` too, so `*/home/*` works. A regular expression can match any part of it.
-	- A snapshot's name is `pool/dataset@snapshot` on ZFS, and `<label>/<subvolume path>` on Btrfs.
+	- A snapshot's name is `pool/dataset@snapshot` on ZFS.
+	- On Btrfs it's `<label>/<subvolume>@<snapshot>` for a snapshot in the bsnaps layout, such as `bf7/@home@0s7kf0g_20261101-010000_utcm0800_tuksnap_hourly`. It's split at the last `@`. A snapshot anywhere else is `<label>/<its own path>`.
 	- Its path is under `.zfs/snapshot/` on ZFS, and the snapshot subvolume's path on Btrfs.
 
 - An escape in a wildcard pattern is written as in shcl, with a name between 2 `◉` marks, and the character it names is never a wildcard:
@@ -308,7 +314,8 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 
 - `create` puts its description where the label goes. It refuses a description that starts with `tuksnap_`, so a snapshot that was taken by hand is never pruned automatically.
 	- The check ignores case, so `TUKSNAP_hourly` is refused too.
-	- A description has only letters, digits, `_`, `-`, `.`, and `:`, which ZFS and Btrfs both allow. ZFS also allows a space, but a space in a name breaks scripts that don't quote it.
+	- A description has only letters, digits, `_`, `-`, and `.`. ZFS and Btrfs also allow a `:`, but LVM doesn't, and one description should work on any target. ZFS also allows a space, but a space in a name breaks scripts that don't quote it.
+		- That's for `create` only. `list`, `delete`, and `rollback` work on a snapshot whatever its name has in it.
 	- It's at most 222 characters, so the whole name fits in the 255 that both file systems allow. On ZFS the dataset's name counts toward the 255 too, so the full length can only be checked once the target is known.
 
 - No snapshot is taken while the clock says it's before 2000.
@@ -404,10 +411,15 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 		subvolumes: ["@", "@home"]
 
 	prune: old-auto-snap
-		filter: ["--inc", "*_zfs-auto-snap_*", "--older-than", "60d"]
+		filter: "--inc '*_zfs-auto-snap_*' --older-than 60d"
 	~~~
 
 - Each `zfs` or `btrfs` entry is a target. A `keep` under a target replaces the top one's counts for that target.
+
+- A prune rule's `filter` is one string, written as it would be typed after `tuksnap delete`. It can have targets, `-r`, `--type`, and filters, so a line that was tried with `delete --dry-run` can be pasted in.
+	- It's split at spaces. Single or double quotes keep a piece with spaces together, and nothing else is special.
+	- It follows `delete`'s rules. It needs a filter, and without a target it looks at every snapshot on the system.
+	- Any other option in it, such as `--yes`, is an error.
 
 ### Other snapshot tools
 
@@ -422,6 +434,14 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 - A blank line goes between the parts of the output, and never 2 in a row.
 
 - The last line before the prompt comes back is blank, except after `--version`.
+
+- `list` prints a table with a header, sorted by target and then oldest first. Its columns are the name, when the snapshot was made, its size, and notes such as held. A size that isn't known is `-`.
+	- `--names` prints only the name column, under its header.
+	- `--no-headers` or `-H` leaves the header off either one, as `zfs list -H` does.
+	- `--json` prints one document with every field, and never a header. Sizes are in bytes, times have their offset, and a size that isn't known is `null`. A format number is at the top, so fields can be added later.
+	- `--names` and `--json` don't print blank lines, totals, or color, and can't go together. Picking nothing exits 0.
+	- These options only go with `list`.
+	- Choosing columns, sort options, and tab-separated output aren't in version 1. A Btrfs path can have a tab in it, which JSON handles.
 
 - `--version` prints the program's name, version, and build number, then the copyright line:
 	- The build number is the minutes from 2000 to the commit's time, in lower-case Crockford base 32. It comes from the commit rather than the clock, so a rebuild of the same commit is the same.
@@ -516,7 +536,11 @@ A run doesn't save anything for the next one. Each run reads what it needs from 
 
 - A filter line never starts from everything by itself. flisty can't list everything cheaply, so it needs a starting path or a first `--inc`. tuksnap can, so its line starts from `--inc '*'` when the first filter isn't an `--inc`.
 
-- A prune rule in the config is written with the command line's filter options, rather than in a config syntax of its own. There's one parser to test, and `--explain` works on a rule too.
+- A prune rule in the config is written with the command line's filter options, rather than in a config syntax of its own. There's one parser to test, and `--explain` works on a rule too. It's one string rather than a list, so a line that was tried on the command line can be pasted in.
+
+- A Btrfs snapshot in the bsnaps layout is named `<label>/<subvolume>@<snapshot>`, as ZFS names its own. One pattern then picks by source on both, and `rollback` gets the subvolume and the snapshot from one argument.
+
+- An `--inc` after a line that started from everything has to say `--or` or `--and`. ripgrep never starts from everything once a line has an include, so `-g '!*keep*' -g '*_hourly'` picks only hourly files. Read in order, the same line here would pick nearly everything.
 
 - `--quiet` doesn't answer the question that `delete` asks. In the old scripts it did, which made it easy to delete without looking.
 
@@ -596,6 +620,8 @@ A run doesn't save anything for the next one. Each run reads what it needs from 
 - Should a manual command run itself again under `sudo`, as the old scripts do, or stop and say that it needs root?
 
 - What the delete preview says about freed space on Btrfs without quotas isn't settled. `btrfs filesystem du` can work it out, but it's slow on a big subvolume. A size option there is an error, as `Filters` says.
+
+- How `list` and `delete` find a Btrfs subvolume's snapshots outside the bsnaps layout isn't worked out.
 
 - How `rollback` keeps the current state on ZFS isn't worked out. A plain `zfs rollback` destroys every snapshot newer than the one named, the one it just took included, and a clone of one of those stops it. Renaming the dataset aside and cloning the old snapshot back under its name keeps everything, but it changes which dataset the snapshots belong to, and mount points and child datasets need care.
 
