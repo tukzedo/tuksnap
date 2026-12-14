@@ -53,7 +53,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 		- Fix or pin what it reports now, such as the QF1001 hint in `args.go`. The errcheck finding is Bug 2026121317563477.
 	- Progress log:
 
-- create takes a target or name filters, then an optional description, in place of --desc
+- create takes name filters in place of targets
 	- ID: 2026121408385232
 	- Type: Enhancement
 	- Status: Queued
@@ -61,13 +61,16 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Opened: 20261214-083852
 	- Opened by:
 	- Requirements:
-		- Form 1: `create <dataset or subvol> [description]`. The target is required, and a second bare argument is the description.
-		- Form 2: `create <name filters> [description]`, which snapshots every dataset or subvolume the filters pick. The one bare argument left is the description.
-		- Drop `--desc[ription]` from the parser, `--help`, design.md, and tests dgk69 and dgk75. The description's character and length rules stay.
-		- design.md: update `Commands` and `Filters`, which says only `list` and `delete` take filters.
+		- `create --desc[ription][=]TEXT` stays, and `create` takes any number of targets, as design.md says now.
+		- `create` can take name filters in place of targets, and snapshots every dataset or subvolume they pick.
+		- Targets and filters on one `create` are an error.
+		- design.md: `Filters` says `create` takes them too.
 	- Progress log:
-	- Decisions: The 2 forms can't mix, so a filter on the line means every bare argument is the description, and more than 1 is an error. Only the name filters work on `create`: `--inc`, `--exc` in glob and regex form, grouping, `--not`, `--widen`, and the case options. Age and size filters are an error there, since they describe snapshots. If wrong, it's a line in the option table. (20261214)
-	- Needs more thought: Which list form 2 starts from. Every dataset and subvolume tuksnap can see is simplest, but Btrfs subvolumes under other mounts may need the config's targets instead.
+		- 20261214: JC went back to `--desc`, so `create` takes several targets, as in `create --desc pre-install zf10 zf13 /mnt/bfs/bf7 /`.
+	- Decisions: Targets and filters together on one `create` are an error, since an error can be allowed later and a meaning can't be changed. Only the name filters work on `create`, since age and size describe snapshots. (20261214)
+	- Needs more thought:
+		- How `--inc` and `--exc` combine, and whether `--widen` goes. Under discussion with JC, 20261214.
+		- How a name or a path picks a ZFS dataset or a Btrfs subvolume, and whether `--type` and `--match` are needed. Under discussion with JC, 20261214.
 
 - A failed write to stdout or stderr is ignored, so tuksnap --help > /dev/full exits 0
 	- ID: 2026121317563477
@@ -385,6 +388,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Acceptance signoff: Self-closed: every point of the plan's list passed a check here. The calls in Decisions are each cheap to change, and `--desc` has its own `Check:` entry.
 	- Closed: 20261213-174037
 	- 20261214: JC turned down `--desc`. `create` takes a target or name filters, then an optional description, in 2026121408385232.
+	- 20261214: JC went back to `--desc` the same day, in 2026121408385232.
 
 ## Template
 
