@@ -67,9 +67,10 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 		- design.md: `Filters` says `create` takes them too.
 	- Progress log:
 		- 20261214: JC went back to `--desc`, so `create` takes several targets, as in `create --desc pre-install zf10 zf13 /mnt/bfs/bf7 /`.
+		- 20261214: JC set the filter rework so far. `--widen` goes. `--not` and `--or` stay. `--or --exc` is an error. Filters never start from everything, so the first one is an `--inc`, for flisty too.
 	- Decisions: Targets and filters together on one `create` are an error, since an error can be allowed later and a meaning can't be changed. Only the name filters work on `create`, since age and size describe snapshots. (20261214)
 	- Needs more thought:
-		- How `--inc` and `--exc` combine, and whether `--widen` goes. Under discussion with JC, 20261214.
+		- How `--inc`, `--exc`, age, and size combine when read in order. Under discussion with JC, 20261214.
 		- How a name or a path picks a ZFS dataset or a Btrfs subvolume, and whether `--type` and `--match` are needed. Under discussion with JC, 20261214.
 
 - A failed write to stdout or stderr is ignored, so tuksnap --help > /dev/full exits 0
