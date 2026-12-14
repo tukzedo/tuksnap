@@ -152,6 +152,11 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 
 - A pattern is matched against the full name. On ZFS that's `pool/dataset@snapshot`, and on Btrfs it's the snapshot's path. A wildcard pattern has to match the whole name, and its `*` matches a `/` too, so `*/home/*` works. A regular expression can match any part of it.
 
+- An escape in a wildcard pattern is written as in shcl, with a name between 2 `◉` marks, and the character it names is never a wildcard:
+	- `◉STAR◉` is a real `*`. The other names for a pattern are `◉QUESTION_MARK◉`, `◉LEFT_BRACKET◉`, `◉RIGHT_BRACKET◉`, and `◉BACKSLASH◉`, and `◉U+2A◉` names any character by its code.
+	- A `\` is plain text, and never escapes.
+	- In the config, a pattern with an escape goes in backticks. shcl then hands it over as written, and tuksnap reads the escape.
+
 - `-i` or `--ignore-case` makes the patterns after it ignore case, and `-ni` or `--no-ignore-case` turns that off again. Each one lasts until the other, or to the end of the line. A bracket doesn't change it.
 
 - Age is counted from the time the file system says the snapshot was made, and never from its name.
