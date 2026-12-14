@@ -24,38 +24,6 @@ Pre-v1.0.0 backlog. After that, work moves to GitHub Issues.
 
 Sorted per the notes in [Template](#template). A milestone is a Task, and its items point to it with Parent ID.
 
-- A name in the config for a Btrfs file system without a label
-	- ID: 2026121408494752
-	- Type: Enhancement
-	- Status: Queued
-	- Priority: Low
-	- Opened: 20261214-084947
-	- Opened by: t00mietum
-	- Requirements:
-		- A `btrfs` target in the config can name its file system, such as `root` for b23's unlabeled root, so its subvolumes get names like `root/@home`.
-		- The name works wherever a label does, in targets and filters.
-	- Progress log:
-		- 20261214: Narrowed from a short name for each subvolume, since design.md's `Targets` now names a subvolume `<label>/<subvolume path>`.
-	- Needs more thought:
-		- A config name on a file system that has a label: an error, or it wins.
-		- A config name that's also a ZFS pool name is probably an error when the config loads.
-
-- Add golangci-lint to cicd/lint.bash
-	- ID: 2026121408385724
-	- Type: Task
-	- Status: Queued
-	- Priority: Avg
-	- Opened: 20261214-083857
-	- Opened by:
-	- Parent ID: 2026121415292955
-	- Prereq IDs: 2026121317563477
-	- Requirements:
-		- Run golangci-lint over `source/` in `cicd/lint.bash`, so its errcheck runs in every gate.
-		- It's installed in `~/.go/bin`, and not on PATH everywhere, so the script finds it there or skips it with a warning, and never fails silently.
-		- Fix or pin what it reports now, such as the QF1001 hint in `args.go`. The errcheck finding is Bug 2026121317563477.
-	- Progress log:
-		- 20261214: `cicd/cicd.bash` runs `cicd/lint.bash` as its lint step, so adding it there covers every run.
-
 - Milestone - v1.0.0-alpha.2, the new syntax, list on ZFS and Btrfs, and a dry run of create, install, and uninstall
 	- ID: 2026121415292955
 	- Type: Task
@@ -72,7 +40,6 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 		- `--dry-run` works on `create` with ZFS targets, and on `install` and `uninstall`.
 		- Any other command still says it isn't built yet, `--dry-run` or not.
 		- The small open bugs from alpha.1, and golangci-lint in the lint step, go in too.
-	- Note: Its children point here with Parent ID.
 	- Progress log:
 		- 20261214: JC added Btrfs to `list`, and OK'd `list --dry-run` printing the commands without running them.
 
@@ -116,29 +83,13 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 		- `create --dry-run` with name filters in place of targets says it isn't built yet.
 		- `create` without `--dry-run` still says it isn't built yet.
 
-- install --dry-run and uninstall --dry-run
-	- ID: 2026121415293045
-	- Type: Feature
-	- Status: Queued
-	- Priority: Avg
-	- Opened: 20261214-152930
-	- Opened by: t00mietum
-	- Parent ID: 2026121415292955
-	- Target OS: Linux
-	- Version and build: v1.0.0-alpha.2
-	- Requirements:
-		- `install --dry-run` prints the block it would add to root's crontab, markers included, as `Cron entry` in design.md says.
-		- `uninstall --dry-run` says it would remove what's between the markers.
-		- Neither reads the crontab, since that needs root.
-		- Without `--dry-run`, both still say they aren't built yet.
-
 - Filters read in order, create takes name filters, and Btrfs names take the label
 	- ID: 2026121408385232
 	- Type: Enhancement
 	- Status: Queued
 	- Priority: High
 	- Opened: 20261214-083852
-	- Opened by:
+	- Opened by: t00mietum
 	- Parent ID: 2026121415292955
 	- Version and build: v1.0.0-alpha.2
 	- Requirements:
@@ -146,11 +97,12 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 		- `create` can take name filters in place of targets, and snapshots every dataset or subvolume they pick.
 		- Targets and filters on one `create` are an error.
 		- Filters follow design.md's `Filters` as rewritten on 20261214: read left to right, `--inc` adds, `--exc` removes, and `--widen` and groups are gone. `--explain` prints one line per filter.
-		- Targets follow design.md's new `Targets`: `<label>/<subvolume path>` for Btrfs, a leading `/` for paths, and `--type` and `--match`. In alpha these only parse and check each other.
+		- Targets follow design.md's new `Targets`: `<label>/<subvolume path>` for Btrfs, a leading `/` for paths, and `--type` and `--match`. This item only parses them and checks them against each other. `list` and `create --dry-run` use them on the system, in their own items.
 		- Update the help text in `text.go`, README's filter paragraph, and the tests that use the old rules.
-		- Added 20261214, all in design.md: `-n` for `--dry-run`, `-r` and `--recursive` on `create`, `list`, and `delete`, `-o` and `-a` for `--or` and `--and`, `--not --or` as an error, `rollback --no-save-current`, and `--explain` on `create` and `prune`. The size error needs the system, so alpha only parses.
-		- Added later on 20261214, all in design.md: `--match path` for wildcards too, a target read as typed, a Btrfs snapshot named `<label>/<subvolume>@<snapshot>`, no `:` in a new description, `list` with `--names`, `--json`, and `--no-headers`, and `--or --inc` or `--and --inc` after a line that started from everything. The config's prune rule as one string comes with the config, in a later step.
+		- Added 20261214, all in design.md: `-n` for `--dry-run`, `-r` and `--recursive` on `create`, `list`, and `delete`, `-o` and `-a` for `--or` and `--and`, `--not --or` as an error, `rollback --no-save-current`, and `--explain` on `create` and `prune`. The size error needs the system, so it goes in with `list`, in 2026121415292985.
+		- Added later on 20261214, all in design.md: `--match path` for wildcards too, a target read as typed, a Btrfs snapshot named `<label>/<subvolume>@<snapshot>`, no `:` in a new description, `list` with `--names`, `--json`, and `--no-headers`, and `--or --inc` and `--and --inc` allowed after a line that started from everything, where a bare `--inc` is an error. The config's prune rule as one string comes with the config, in a later step.
 		- `--all` for `--inc '*'`. `delete` and `create` without a target have to start with an `--inc`, an `--all`, or a bracket that starts with one.
+			- The error names those 3 starts. It doesn't say the check stops a delete of every snapshot, since `--all` does that on purpose. This replaces Bug 2026121317492880.
 	- Progress log:
 		- 20261214: JC went back to `--desc`, so `create` takes several targets, as in `create --desc pre-install zf10 zf13 /mnt/bfs/bf7 /`.
 		- 20261214: JC set the filter rework so far. `--widen` goes. `--not` and `--or` stay. `--or --exc` is an error. Filters never start from everything, so the first one is an `--inc`, for flisty too.
@@ -161,20 +113,20 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 		- 20261214: flisty's design.md got the same filter rules, now that they're settled.
 	- Decisions: Targets and filters together on one `create` are an error, since an error can be allowed later and a meaning can't be changed. Only the name filters work on `create`, since age and size describe snapshots. (20261214)
 
-- CICD reset: standard flags
-	- ID: 2026121414195899
+- CICD reset: a pre-push hook runs the merge gate on a push to main
+	- ID: 2026121415384152
 	- Type: Task
-	- Status: Started
+	- Status: Queued
 	- Priority: High
-	- Opened: 20261214-141959
+	- Opened: 20261214-153841
 	- Opened by: t00mietum
+	- Related IDs: 2026121414195899
+	- Version and build: v1.0.0-rc.1
 	- Requirements:
 		- This is a sweeping override from the 2026-10-24 CICD reset. It supersedes any earlier decision that conflicts with it.
-		- `cicd/cicd.bash` takes the standard flags, the same as the other projects.
-		- A pre-push hook runs `--merge-gate` on a push to `main`. A push that changes only docs skips it, and the docs paths are listed in one place the hook reads.
+		- A pre-push hook runs `cicd/cicd.bash --merge-gate` on a push to `main`. A push that changes only docs skips it, and the docs paths are listed in one place the hook reads.
 		- A push to `dev` has no gate.
-	- Progress log:
-		- 20261214: `cicd/cicd.bash` takes every standard flag. The ones with nothing to do yet, such as `--no-container` and `--leakcheck`, are taken and say so. The pre-push hook is still to do.
+	- Note: Split from 2026121414195899, which closed with the flags done.
 
 - CICD reset: containers
 	- ID: 2026121414195913
@@ -183,6 +135,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Priority: High
 	- Opened: 20261214-141959
 	- Opened by: t00mietum
+	- Version and build: v1.0.0-rc.1
 	- Requirements:
 		- This is a sweeping override from the 2026-10-24 CICD reset. It supersedes any earlier decision that conflicts with it.
 		- Lint, build, and test in a container made from a pinned recipe in `cicd/container/`, with Go and the lint tools pinned.
@@ -197,6 +150,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Opened: 20261214-141959
 	- Opened by: t00mietum
 	- Prereq IDs: 2026121414195913
+	- Version and build: v1.0.0-rc.1
 	- Requirements:
 		- This is a sweeping override from the 2026-10-24 CICD reset. It supersedes any earlier decision that conflicts with it.
 		- Every container, image, and volume the pipeline makes is labeled with the project and the run, and containers are named after them.
@@ -210,12 +164,14 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Priority: High
 	- Opened: 20261214-141959
 	- Opened by: t00mietum
+	- Version and build: v1.0.0-rc.1
 	- Requirements:
 		- This is a sweeping override from the 2026-10-24 CICD reset. It supersedes any earlier decision that conflicts with it.
 		- The default run builds for and tests on each other OS as tuksnap supports it, and on Linux arm64. `--no-remote` skips them.
 		- Each box is held through the shared host lock while it's used, and a VM is put back the way it was found.
 		- A box that isn't there is a SKIP with a warning, never a failed run.
 	- Note: Until tuksnap touches the system, a cross-build and the tests are enough on each box.
+	- Note: rc.1 is Linux on Intel only, so by then this covers Linux arm64. The other OSes come with step 8 of the Plan in design.md.
 
 - A failed write to stdout or stderr is ignored, so tuksnap --help > /dev/full exits 0
 	- ID: 2026121317563477
@@ -226,7 +182,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Opened by: t00mietum
 	- Parent ID: 2026121415292955
 	- Target OS: Linux
-	- Version and build: v1.0.0-alpha.1
+	- Version and build: v1.0.0-alpha.2
 	- Steps to reproduce: tuksnap --help > /dev/full; echo $?
 	- Incorrect behavior: Nothing is printed, and the exit code is 0. run in main.go drops the errors from fmt.Fprint and fmt.Fprintf.
 	- Expected behavior: A write that fails makes tuksnap exit non-zero, as coreutils do.
@@ -243,16 +199,49 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Opened: 20261213-174840
 	- Opened by: t00mietum
 	- Parent ID: 2026121415292955
-	- Related IDs: 2026121316111062
+	- Related IDs: 2026121316111062, 2026121415292985
 	- Target OS: Linux
-	- Version and build: v1.0.0-alpha.1
+	- Version and build: v1.0.0-alpha.2
 	- Steps to reproduce: tuksnap list --older-than 99999999999999999999999y
 	- Incorrect behavior: The line passes. An age of any size is taken, but a Go time span tops out near 292 years. An age filter that turns the age into a span would overflow, and on amd64 the overflow comes out negative, so --older-than 1000y would pick every snapshot. With delete, that would lose snapshots.
 	- Expected behavior: An age past what the filter can count is refused where it's read, or the age filter counts by the calendar so it can't overflow.
 	- Reproduced: 20261213, the line passes, on 82528c9. Confirmed. The overflow is Plausible, since the age filter isn't built yet.
 	- Estimated effort: Low
 	- Origin: alpha1-1, commit 76a1500. Findings row F4. Code Review 20261213 item 1.
-	- Note: Severity P2. It can only do harm once the age filter is built, so the fix can go in with that step.
+	- Note: Severity P2. It can only do harm once the age filter is built, which `list` does in 2026121415292985, so the fix goes in with that.
+
+- Add golangci-lint to cicd/lint.bash
+	- ID: 2026121408385724
+	- Type: Task
+	- Status: Queued
+	- Priority: Avg
+	- Opened: 20261214-083857
+	- Opened by: t00mietum
+	- Parent ID: 2026121415292955
+	- Prereq IDs: 2026121317563477
+	- Version and build: v1.0.0-alpha.2
+	- Requirements:
+		- Run golangci-lint over `source/` in `cicd/lint.bash`, so its errcheck runs in every gate.
+		- It's installed in `~/.go/bin`, and not on PATH everywhere, so the script finds it there or skips it with a warning, and never fails silently.
+		- Fix or pin what it reports now, such as the QF1001 hint in `args.go`. The errcheck finding is Bug 2026121317563477.
+	- Progress log:
+		- 20261214: `cicd/cicd.bash` runs `cicd/lint.bash` as its lint step, so adding it there covers every run.
+
+- install --dry-run and uninstall --dry-run
+	- ID: 2026121415293045
+	- Type: Feature
+	- Status: Queued
+	- Priority: Avg
+	- Opened: 20261214-152930
+	- Opened by: t00mietum
+	- Parent ID: 2026121415292955
+	- Target OS: Linux
+	- Version and build: v1.0.0-alpha.2
+	- Requirements:
+		- `install --dry-run` prints the block it would add to root's crontab, markers included, as `Cron entry` in design.md says.
+		- `uninstall --dry-run` says it would remove what's between the markers.
+		- Neither reads the crontab, since that needs root.
+		- Without `--dry-run`, both still say they aren't built yet.
 
 - CICD reset: CICD process gaps
 	- ID: 2026121414195952
@@ -261,6 +250,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Priority: Avg
 	- Opened: 20261214-141959
 	- Opened by: t00mietum
+	- Version and build: v1.0.0-rc.1
 	- Requirements:
 		- This is a sweeping override from the 2026-10-24 CICD reset. It supersedes any earlier decision that conflicts with it.
 		- A plain, `--quick`, or `--long` run syncs from upstream first, and ends with a publish stage that commits only the files the run changed.
@@ -271,25 +261,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 		- govulncheck runs in every full run.
 		- A demo GIF of the CLI, with a plain script of what it shows.
 	- Note: Fuzzing, the leak checks, and golangci-lint have their own items: 2026121317563488, 2026121317563498, and 2026121408385724.
-
-- delete's error for a missing filter says it never takes every snapshot, but --inc '*' does
-	- ID: 2026121317492880
-	- Type: Bug
-	- Status: Queued
-	- Severity: Low
-	- Opened: 20261213-174840
-	- Opened by: t00mietum
-	- Parent ID: 2026121415292955
-	- Related IDs: 2026121316111075
-	- Target OS: Linux
-	- Version and build: v1.0.0-alpha.1
-	- Steps to reproduce: tuksnap delete, then tuksnap delete --exc nomatch --explain
-	- Incorrect behavior: The first says delete needs a filter, "so it never takes every snapshot". The second passes, and picks every snapshot, as --inc '*' and --older-than 0d would.
-	- Expected behavior: The message says what the check is for, such as stopping a bare delete typed by mistake, and doesn't promise more.
-	- Reproduced: 20261213, on 82528c9. Confirmed.
-	- Estimated effort: Low
-	- Origin: alpha1-1, commit 314be9b. Findings row F5. Code Review 20261213 item 2.
-	- Note: Severity P3. In design.md, the delete preview warns when a delete would take every snapshot of a dataset, so the check isn't meant to stop that.
+	- Note: rc.1 needs the Linux x86_64 release build. The macOS and FreeBSD builds come with step 8 of the Plan in design.md.
 
 - A repeated --config or --desc is named by its long form, rather than as typed
 	- ID: 2026121317435480
@@ -300,7 +272,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Opened by: t00mietum
 	- Parent ID: 2026121415292955
 	- Target OS: Linux
-	- Version and build: v1.0.0-alpha.1
+	- Version and build: v1.0.0-alpha.2
 	- Steps to reproduce: tuksnap create tank -description=a -description=b
 	- Incorrect behavior: The error says --desc is given twice. Every other argument error names the option as it was typed.
 	- Expected behavior: The error names the second spelling as typed, such as -description.
@@ -308,6 +280,24 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Origin: alpha1-1, commit 314be9b for `--desc` and a5b7a02 for `--config`. Findings row F3.
 	- Estimated effort: Low
 	- Note: It was found in the alpha1-1 fixup pass. Severity P3.
+
+- A name in the config for a Btrfs file system without a label
+	- ID: 2026121408494752
+	- Type: Enhancement
+	- Status: Queued
+	- Priority: Low
+	- Opened: 20261214-084947
+	- Opened by: t00mietum
+	- Related IDs: 2026121415292985
+	- Version and build: v1.0.0-rc.1
+	- Requirements:
+		- A `btrfs` target in the config can name its file system, such as `root` for b23's unlabeled root, so its subvolumes get names like `root/@home`.
+		- The name works wherever a label does, in targets and filters.
+	- Progress log:
+		- 20261214: Narrowed from a short name for each subvolume, since design.md's `Targets` now names a subvolume `<label>/<subvolume path>`.
+	- Needs more thought:
+		- A config name on a file system that has a label: an error, or it wins.
+		- A config name that's also a ZFS pool name is probably an error when the config loads.
 
 - Add a leak and soak check
 	- ID: 2026121317563498
@@ -317,6 +307,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Opened: 20261213-175634
 	- Opened by: t00mietum
 	- Target OS: Linux
+	- Version and build: v1.0.0-rc.1
 	- Requirements: A check that runs the main path many times in one process and compares heap and goroutine counts at the start and end, such as with goleak or runtime.MemStats. Worth it once tuksnap runs as a long job or touches the system.
 	- Estimated effort: Low
 	- Note: The checks job had no leak checker to run, 20261213. It ran the binary in a loop instead.
@@ -331,6 +322,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Opened: 20261213-175634
 	- Opened by: t00mietum
 	- Target OS: Linux
+	- Version and build: v1.0.0-rc.1
 	- Requirements: Go native fuzz tests over parseArgs and the filter parser, with properties rather than outputs, such as no panic, and --explain output that parses back to the same tree.
 	- Estimated effort: Low
 	- Note: The checks job found no Fuzz tests to run, 20261213.
@@ -345,14 +337,15 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Opened: 20261213-174840
 	- Opened by: t00mietum
 	- Parent ID: 2026121415292955
-	- Related IDs: 2026121316111062
+	- Related IDs: 2026121316111062, 2026121408385232
 	- Target OS: Linux
-	- Version and build: v1.0.0-alpha.1
+	- Version and build: v1.0.0-alpha.2
 	- Requirements: Take out the check after b.expr(false) in buildFilters. expr already returns an error for a ] outside a bracket, and otherwise reads to the end.
 	- Reproduced: 20261213, on 82528c9. The tests passed 3 times with a panic in place of that check. Confirmed.
 	- Estimated effort: Low
 	- Origin: alpha1-1, commit 76a1500. Findings row F6. Code Review 20261213 item 3.
 	- Note: Severity P3, dead code.
+	- Note: The filter rework in 2026121408385232 changes `buildFilters`. If the check is gone after it, this closes as Moot.
 
 - CICD reset: macOS runner
 	- ID: 2026121414195965
@@ -361,10 +354,31 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Priority: Low
 	- Opened: 20261214-141959
 	- Opened by: t00mietum
+	- Version and build: After v1.0.0-rc.1, with macOS in step 8 of the Plan in design.md.
 	- Requirements:
 		- This is a sweeping override from the 2026-10-24 CICD reset. It supersedes any earlier decision that conflicts with it.
 		- Once tuksnap builds for macOS, a small GitHub workflow on the free arm64 macOS runner builds it, runs the tests, and tries the built program.
 	- Note: The repo is public, so the runner costs nothing.
+
+- CICD reset: standard flags
+	- ID: 2026121414195899
+	- Type: Task
+	- Status: Done
+	- Priority: High
+	- Opened: 20261214-141959
+	- Opened by: t00mietum
+	- Related IDs: 2026121415384152
+	- Version and build: v1.0.0-alpha.2
+	- Requirements:
+		- This is a sweeping override from the 2026-10-24 CICD reset. It supersedes any earlier decision that conflicts with it.
+		- `cicd/cicd.bash` takes the standard flags, the same as the other projects.
+	- Progress log:
+		- 20261214: `cicd/cicd.bash` takes every standard flag. The ones with nothing to do yet, such as `--no-container` and `--leakcheck`, are taken and say so.
+		- 20261214: The pre-push hook moved to 2026121415384152, so this could close.
+	- Commit: a7fa837
+	- Test case: None, since the pipeline's flags have no test of their own. `--help` lists them all, and `--backlog-run-quick lint` passed alone, with `--no-container`, and with `--leakcheck`. An unknown flag exits 2.
+	- Acceptance signoff: Self-closed: mechanical, and checked here.
+	- Closed: 20261214-153841
 
 - Milestone - v1.0.0-alpha.1, every command and option is parsed
 	- ID: 2026121316111022
@@ -495,7 +509,6 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- ID: 2026121317142073
 	- Type: Bug
 	- Status: Done
-	- Closed: 20261214-013900
 	- Severity: Avg
 	- Opened: 20261213-171420
 	- Opened by: t00mietum
@@ -512,16 +525,16 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Origin: findings F1, found while checking 2026121316111049. Confirmed.
 	- Cause: `parseArgs` used an empty `command` to mean none was seen yet. It now has a `hasCmd` flag.
 	- Decisions: An empty first argument is a command, so it fails as `"" isn't a command`, like any other unknown word. It's cheap to change.
-	- Test case: dgk66 `TestParseErrors`, with `["", "list"]` and `[""]` added. It failed before the fix and passes after.
 	- Swept: `p.command` is read only in `parseArgs`, in the 3 places that tested for empty. All 3 now use `hasCmd`.
-	- Acceptance signoff: Self-closed: mechanical, and pinned by a test that failed before the fix.
 	- Branch: alpha1-1-2026121317142073
+	- Test case: dgk66 `TestParseErrors`, with `["", "list"]` and `[""]` added. It failed before the fix and passes after.
+	- Acceptance signoff: Self-closed: mechanical, and pinned by a test that failed before the fix.
+	- Closed: 20261214-013900
 
 - A wildcard with bytes that aren't UTF-8 is taken, and matches U+FFFD in their place
 	- ID: 2026121317285669
 	- Type: Bug
 	- Status: Done
-	- Closed: 20261214-013900
 	- Severity: Avg
 	- Opened: 20261213-172856
 	- Opened by: t00mietum
@@ -538,8 +551,9 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Decisions: The wildcard is refused, as `--inc-r` is, rather than matching the raw byte. Names with bytes that aren't UTF-8 can't be matched by a wildcard, but `--inc-r` can't match them either. It's costly only if such names need wildcards, and then the fix is in `globRegexp`.
 	- Test case: dgk6g `TestFilterValues`, with `a\xffb` and `\xff` added to the bad `--inc` values. It failed before the fix and passes after.
 	- Swept: `globRegexp` is the only wildcard reader, called only by `checkFilterValue` outside tests.
-	- Acceptance signoff: Self-closed: pinned by a test that failed before the fix, and the refusal matches the regex option.
 	- Branch: alpha1-1-2026121317142073
+	- Acceptance signoff: Self-closed: pinned by a test that failed before the fix, and the refusal matches the regex option.
+	- Closed: 20261214-013900
 
 - Per-command checks
 	- ID: 2026121316111075
@@ -570,9 +584,32 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Swept: every command in `commands` has a case in `checkCommand` or takes any targets, as `list` does. `p.targets` is read only there. Every option with a scope other than `anyCommand` is checked in the scope loop.
 	- Verified: 20261213, on 35f6fe8, `cicd/lint.bash`, `go test ./...` and staticcheck passed, and every point of the plan's list was checked, with a built binary too. dgk7e walks the option table, so every filter option that doesn't take a value fails alone on `delete`, and every one that takes a value passes. It failed with any filter counted as one that picks. dgk7f puts an empty target on every command, after `--` too. It failed with the empty target check taken out.
 	- Acceptance signoff: Self-closed: every point of the plan's list passed a check here. The calls in Decisions are each cheap to change, and `--desc` has its own `Check:` entry.
+	- Note: 20261214, JC turned down `--desc`, then went back to it the same day. The rest of that change is in 2026121408385232.
 	- Closed: 20261213-174037
-	- 20261214: JC turned down `--desc`. `create` takes a target or name filters, then an optional description, in 2026121408385232.
-	- 20261214: JC went back to `--desc` the same day, in 2026121408385232.
+
+- delete's error for a missing filter says it never takes every snapshot, but --inc '*' does
+	- ID: 2026121317492880
+	- Type: Bug
+	- Status: Moot
+	- Severity: Low
+	- Opened: 20261213-174840
+	- Opened by: t00mietum
+	- Parent ID: 2026121415292955
+	- Related IDs: 2026121316111075
+	- Target OS: Linux
+	- Version and build: v1.0.0-alpha.2
+	- Steps to reproduce: tuksnap delete, then tuksnap delete --exc nomatch --explain
+	- Incorrect behavior: The first says delete needs a filter, "so it never takes every snapshot". The second passes, and picks every snapshot, as --inc '*' and --older-than 0d would.
+	- Expected behavior: The message says what the check is for, such as stopping a bare delete typed by mistake, and doesn't promise more.
+	- Reproduced: 20261213, on 82528c9. Confirmed.
+	- Estimated effort: Low
+	- Origin: alpha1-1, commit 314be9b. Findings row F5. Code Review 20261213 item 2.
+	- Note: Severity P3. In design.md, the delete preview warns when a delete would take every snapshot of a dataset, so the check isn't meant to stop that.
+	- Note: 20261214, still seen on `dev` at ad526a9. The start rule in 2026121408385232 replaces this check, and that item now says what its error has to say.
+	- Test case: None here. The new error is tested with the start rule in 2026121408385232.
+	- Acceptance signoff: Self-closed: moot, folded into 2026121408385232.
+	- Superseded by ID: 2026121408385232
+	- Closed: 20261214-153841
 
 ## Template
 
