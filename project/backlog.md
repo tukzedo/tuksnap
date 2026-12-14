@@ -24,6 +24,36 @@ Pre-v1.0.0 backlog. After that, work moves to GitHub Issues.
 
 Sorted per the notes in [Template](#template). A milestone is a Task, and its items point to it with Parent ID.
 
+- Add golangci-lint to cicd/lint.bash
+	- ID: 2026121408385724
+	- Type: Task
+	- Status: Queued
+	- Priority: Avg
+	- Opened: 20261214-083857
+	- Opened by:
+	- Prereq IDs: 2026121317563477
+	- Requirements:
+		- Run golangci-lint over `source/` in `cicd/lint.bash`, so its errcheck runs in every gate.
+		- It's installed in `~/.go/bin`, and not on PATH everywhere, so the script finds it there or skips it with a warning, and never fails silently.
+		- Fix or pin what it reports now, such as the QF1001 hint in `args.go`. The errcheck finding is Bug 2026121317563477.
+	- Progress log:
+
+- create takes a target or name filters, then an optional description, in place of --desc
+	- ID: 2026121408385232
+	- Type: Enhancement
+	- Status: Queued
+	- Priority: High
+	- Opened: 20261214-083852
+	- Opened by:
+	- Requirements:
+		- Form 1: `create <dataset or subvol> [description]`. The target is required, and a second bare argument is the description.
+		- Form 2: `create <name filters> [description]`, which snapshots every dataset or subvolume the filters pick. The one bare argument left is the description.
+		- Drop `--desc[ription]` from the parser, `--help`, design.md, and tests dgk69 and dgk75. The description's character and length rules stay.
+		- design.md: update `Commands` and `Filters`, which says only `list` and `delete` take filters.
+	- Progress log:
+	- Decisions: The 2 forms can't mix, so a filter on the line means every bare argument is the description, and more than 1 is an error. Only the name filters work on `create`: `--inc`, `--exc` in glob and regex form, grouping, `--not`, `--widen`, and the case options. Age and size filters are an error there, since they describe snapshots. If wrong, it's a line in the option table. (20261214)
+	- Needs more thought: Which list form 2 starts from. Every dataset and subvolume tuksnap can see is simplest, but Btrfs subvolumes under other mounts may need the config's targets instead.
+
 - A failed write to stdout or stderr is ignored, so tuksnap --help > /dev/full exits 0
 	- ID: 2026121317563477
 	- Type: Bug
@@ -339,6 +369,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Verified: 20261213, on 35f6fe8, `cicd/lint.bash`, `go test ./...` and staticcheck passed, and every point of the plan's list was checked, with a built binary too. dgk7e walks the option table, so every filter option that doesn't take a value fails alone on `delete`, and every one that takes a value passes. It failed with any filter counted as one that picks. dgk7f puts an empty target on every command, after `--` too. It failed with the empty target check taken out.
 	- Acceptance signoff: Self-closed: every point of the plan's list passed a check here. The calls in Decisions are each cheap to change, and `--desc` has its own `Check:` entry.
 	- Closed: 20261213-174037
+	- 20261214: JC turned down `--desc`. `create` takes a target or name filters, then an optional description, in 2026121408385232.
 
 ## Template
 
