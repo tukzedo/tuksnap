@@ -51,7 +51,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Requirements:
 		- `go build` and `go test ./...` pass from `source/`, and `cicd/lint.bash` covers the new code.
 		- The version is 1.0.0-alpha.1, kept in one place that the build and the release tag both read.
-		- `--version` prints the name, version, and build number, plus the compile date on a prerelease, as `Output` in design.md says.
+		- `--version` prints the name, version, and build number, plus the compile date on anything but a release, as `Output` in design.md says.
 		- `--help`, `--about`, and `--donate` print their text, on every command.
 		- Output follows the `Output` rules in design.md.
 

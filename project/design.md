@@ -380,7 +380,7 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 
 - `--version` prints the program's name, version, and build number, then the copyright line:
 	- The build number is the minutes from 2000 to the commit's time, in lower-case Crockford base 32. It comes from the commit rather than the clock, so a rebuild of the same commit is the same.
-	- A prerelease, such as `v1.0.0-alpha.1`, adds the date it was compiled, in the local time zone of whoever runs it. A release leaves the date off.
+	- A prerelease, such as `v1.0.0-alpha.1`, adds the date it was compiled, in the local time zone of whoever runs it. So does a dev build of a commit that isn't a release. A release leaves the date off.
 
 	~~~text
 	tuksnap v1.0.0-alpha.1 build dgk5b (2026-12-13)
