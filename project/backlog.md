@@ -47,6 +47,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Priority: Avg
 	- Opened: 20261214-083857
 	- Opened by:
+	- Parent ID: 2026121415292955
 	- Prereq IDs: 2026121317563477
 	- Requirements:
 		- Run golangci-lint over `source/` in `cicd/lint.bash`, so its errcheck runs in every gate.
@@ -55,6 +56,77 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Progress log:
 		- 20261214: `cicd/cicd.bash` runs `cicd/lint.bash` as its lint step, so adding it there covers every run.
 
+- Milestone - v1.0.0-alpha.2, the new syntax, list on ZFS, and a dry run of create, install, and uninstall
+	- ID: 2026121415292955
+	- Type: Task
+	- Status: Queued
+	- Priority: High
+	- Opened: 20261214-152930
+	- Opened by: t00mietum
+	- Target OS: Linux
+	- Version and build: v1.0.0-alpha.2
+	- Requirements:
+		- It's meant to be quick, and is step 2 of the Plan in design.md.
+		- Every option settled on 20261214 parses as design.md says, in 2026121408385232.
+		- `list` works on ZFS, with every filter and output option.
+		- `--dry-run` works on `create` with ZFS targets, and on `install` and `uninstall`.
+		- Any other command still says it isn't built yet, `--dry-run` or not.
+		- The small open bugs from alpha.1, and golangci-lint in the lint step, go in too.
+	- Note: Its children point here with Parent ID.
+
+- list works on ZFS
+	- ID: 2026121415292985
+	- Type: Feature
+	- Status: Queued
+	- Priority: High
+	- Opened: 20261214-152930
+	- Opened by: t00mietum
+	- Parent ID: 2026121415292955
+	- Prereq IDs: 2026121408385232
+	- Target OS: Linux
+	- Version and build: v1.0.0-alpha.2
+	- Requirements:
+		- One `zfs list` call gets every snapshot, as `Constraints and assumptions` in design.md says.
+		- Targets, `-r`, `--type`, `--match`, and every filter pick from that list, read left to right as `Filters` says.
+		- The table, `--names`, `--json`, and `--no-headers` print as `Output` says.
+		- `list --dry-run` prints the `zfs` command and doesn't run it.
+		- Tests run against a stand-in `zfs` script, as `Testing` in design.md says.
+		- A Btrfs target, or a pattern that only Btrfs could match, says Btrfs isn't built yet.
+
+- create --dry-run on ZFS
+	- ID: 2026121415293015
+	- Type: Feature
+	- Status: Queued
+	- Priority: High
+	- Opened: 20261214-152930
+	- Opened by: t00mietum
+	- Parent ID: 2026121415292955
+	- Prereq IDs: 2026121408385232
+	- Target OS: Linux
+	- Version and build: v1.0.0-alpha.2
+	- Requirements:
+		- `create --dry-run` with targets prints the `zfs snapshot` command it would run, with `-r` when it's given.
+		- The name follows `Snapshot names` in design.md. Without `--desc`, it ends at the offset.
+		- One read-only `zfs list` call checks that each target is a ZFS dataset. One that isn't is an error, which says Btrfs and paths aren't built yet.
+		- `create --dry-run` with name filters in place of targets says it isn't built yet.
+		- `create` without `--dry-run` still says it isn't built yet.
+
+- install --dry-run and uninstall --dry-run
+	- ID: 2026121415293045
+	- Type: Feature
+	- Status: Queued
+	- Priority: Avg
+	- Opened: 20261214-152930
+	- Opened by: t00mietum
+	- Parent ID: 2026121415292955
+	- Target OS: Linux
+	- Version and build: v1.0.0-alpha.2
+	- Requirements:
+		- `install --dry-run` prints the block it would add to root's crontab, markers included, as `Cron entry` in design.md says.
+		- `uninstall --dry-run` says it would remove what's between the markers.
+		- Neither reads the crontab, since that needs root.
+		- Without `--dry-run`, both still say they aren't built yet.
+
 - Filters read in order, create takes name filters, and Btrfs names take the label
 	- ID: 2026121408385232
 	- Type: Enhancement
@@ -62,6 +134,8 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Priority: High
 	- Opened: 20261214-083852
 	- Opened by:
+	- Parent ID: 2026121415292955
+	- Version and build: v1.0.0-alpha.2
 	- Requirements:
 		- `create --desc[ription][=]TEXT` stays, and `create` takes any number of targets, as design.md says now.
 		- `create` can take name filters in place of targets, and snapshots every dataset or subvolume they pick.
@@ -145,6 +219,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Severity: Avg
 	- Opened: 20261213-175634
 	- Opened by: t00mietum
+	- Parent ID: 2026121415292955
 	- Target OS: Linux
 	- Version and build: v1.0.0-alpha.1
 	- Steps to reproduce: tuksnap --help > /dev/full; echo $?
@@ -162,6 +237,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Severity: Avg
 	- Opened: 20261213-174840
 	- Opened by: t00mietum
+	- Parent ID: 2026121415292955
 	- Related IDs: 2026121316111062
 	- Target OS: Linux
 	- Version and build: v1.0.0-alpha.1
@@ -198,6 +274,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Severity: Low
 	- Opened: 20261213-174840
 	- Opened by: t00mietum
+	- Parent ID: 2026121415292955
 	- Related IDs: 2026121316111075
 	- Target OS: Linux
 	- Version and build: v1.0.0-alpha.1
@@ -216,6 +293,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Severity: Low
 	- Opened: 20261213-174354
 	- Opened by: t00mietum
+	- Parent ID: 2026121415292955
 	- Target OS: Linux
 	- Version and build: v1.0.0-alpha.1
 	- Steps to reproduce: tuksnap create tank -description=a -description=b
@@ -261,6 +339,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Priority: Low
 	- Opened: 20261213-174840
 	- Opened by: t00mietum
+	- Parent ID: 2026121415292955
 	- Related IDs: 2026121316111062
 	- Target OS: Linux
 	- Version and build: v1.0.0-alpha.1

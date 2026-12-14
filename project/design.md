@@ -315,6 +315,7 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 - An automatic snapshot's label is `tuksnap_` and its frequency. The frequency is one of `frequent`, `hourly`, `daily`, `weekly`, `monthly`, `quarterly`, or `yearly`.
 
 - `create` puts its description where the label goes. It refuses a description that starts with `tuksnap_`, so a snapshot that was taken by hand is never pruned automatically.
+	- Without a description, the name ends at the offset, such as `0s7sxcf_20261103-114207_utcm0800`.
 	- The check ignores case, so `TUKSNAP_hourly` is refused too.
 	- A description has only letters, digits, `_`, `-`, and `.`. ZFS and Btrfs also allow a `:`, but LVM doesn't, and one description should work on any target. ZFS also allows a space, but a space in a name breaks scripts that don't quote it.
 		- That's for `create` only. `list`, `delete`, and `rollback` work on a snapshot whatever its name has in it.
@@ -603,7 +604,11 @@ A run doesn't save anything for the next one. Each run reads what it needs from 
 	- `--help`, `--version`, `--about`, `--donate`, and `--explain` do their whole job, since none of them needs the system.
 	- A command whose arguments pass says it isn't done yet, and exits 0. A bad argument prints an error and exits with a code other than 0.
 
-2. The filters, `--explain`, and `list` on ZFS.
+2. Version 1.0.0-alpha.2. It's meant to be quick:
+	- Every option parses as this design says now.
+	- The filters, `--explain`, and `list` work on ZFS.
+	- `--dry-run` works on `create` with ZFS targets, and on `install` and `uninstall`. `create` reads the system only to check that each target is a ZFS dataset.
+	- Any other command still says it isn't done yet.
 
 3. `create` and `delete` on ZFS, with the preview.
 
