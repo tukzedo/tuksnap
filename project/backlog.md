@@ -24,6 +24,21 @@ Pre-v1.0.0 backlog. After that, work moves to GitHub Issues.
 
 Sorted per the notes in [Template](#template). A milestone is a Task, and its items point to it with Parent ID.
 
+- Short names for Btrfs subvolumes in the config, for targets and filters
+	- ID: 2026121408494752
+	- Type: Enhancement
+	- Status: Queued
+	- Priority: Low
+	- Opened: 20261214-084947
+	- Opened by: t00mietum
+	- Requirements:
+		- A `btrfs` target in the config can have a short name, such as `bf7` for `/mnt/bfs/bf7`.
+		- The short name works as a target on the command line, and filters match it.
+	- Needs more thought:
+		- Whether list output shows the short name or the path.
+		- A short name that's also a ZFS pool or dataset name is probably an error when the config loads.
+		- Whether ZFS targets get short names too.
+
 - Add golangci-lint to cicd/lint.bash
 	- ID: 2026121408385724
 	- Type: Task
