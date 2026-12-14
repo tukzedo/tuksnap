@@ -184,6 +184,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 		- This is a sweeping override from the 2026-10-24 CICD reset. It supersedes any earlier decision that conflicts with it.
 		- A plain, `--quick`, or `--long` run syncs from upstream first, and ends with a publish stage that commits only the files the run changed.
 		- Release builds for Linux, macOS, and FreeBSD, on x86_64 and arm64, with `.deb`, `.rpm`, and `.pkg` packages and a checksums file. The version is in every file name, and README says the builds are reproducible.
+			- The bare binaries are named `tuksnap-<version>-<os>-<arch>`, and the checksums file `tuksnap-<version>-sha256sums.txt`, since `install.bash` looks for those names. The os is `linux`, `macos`, `freebsd`, or `illumos`.
 		- The native release build is dogfooded, with a dogfood script like the other projects have.
 		- A profiling step makes flame graphs and a short report, and `--quick` skips it.
 		- govulncheck runs in every full run.
