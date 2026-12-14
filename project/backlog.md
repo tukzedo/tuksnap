@@ -90,7 +90,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Requirements:
 		- One `zfs list` call gets every ZFS snapshot, as `Constraints and assumptions` in design.md says.
 		- Btrfs snapshots are found on every mounted Btrfs file system, and named as `Targets` and `Filters` say: `<label>/<subvolume>@<snapshot>` in the bsnaps layout, and `<label>/<its own path>` anywhere else.
-			- design.md's `Needs more thought` item on finding snapshots outside bsnaps gets settled here, and the answer goes in design.md.
+			- A target picks its snapshots outside bsnaps too, by the source Btrfs records, as `Other snapshot tools` in design.md says.
 			- A Btrfs snapshot's size is `-` without quotas, and a size option there is an error, as `Filters` says.
 			- A file system without a label waits for its config name, in 2026121408494752. Until then its subvolumes are picked by path.
 		- Targets, `-r`, `--type`, `--match`, and every filter pick from that list, read left to right as `Filters` says.

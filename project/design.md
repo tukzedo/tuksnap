@@ -429,6 +429,7 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 - On ZFS, another tool's snapshots are in the same list as tuksnap's own. The `tuksnap_` label tells them apart.
 
 - On Btrfs, `list` and `delete` take any folder of snapshots, whatever layout it's in.
+	- Btrfs records which subvolume each snapshot was taken of, so a target picks its snapshots wherever they are. One whose source is gone, or wasn't recorded, is picked by its path only.
 
 - Snapper puts each snapshot in a numbered folder with an `info.xml` beside it. Deleting one cleanly means removing all of that, so Snapper's layout comes after version 1.
 
@@ -629,8 +630,6 @@ A run doesn't save anything for the next one. Each run reads what it needs from 
 - Should a manual command run itself again under `sudo`, as the old scripts do, or stop and say that it needs root?
 
 - What the delete preview says about freed space on Btrfs without quotas isn't settled. `btrfs filesystem du` can work it out, but it's slow on a big subvolume. A size option there is an error, as `Filters` says.
-
-- How `list` and `delete` find a Btrfs subvolume's snapshots outside the bsnaps layout isn't worked out.
 
 - How `rollback` keeps the current state on ZFS isn't worked out. A plain `zfs rollback` destroys every snapshot newer than the one named, the one it just took included, and a clone of one of those stops it. Renaming the dataset aside and cloning the old snapshot back under its name keeps everything, but it changes which dataset the snapshots belong to, and mount points and child datasets need care.
 
