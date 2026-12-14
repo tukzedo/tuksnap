@@ -152,6 +152,8 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 
 - A pattern is matched against the full name. On ZFS that's `pool/dataset@snapshot`, and on Btrfs it's the snapshot's path. A wildcard pattern has to match the whole name, and its `*` matches a `/` too, so `*/home/*` works. A regular expression can match any part of it.
 
+- `-i` or `--ignore-case` makes the patterns after it ignore case, and `-ni` or `--no-ignore-case` turns that off again. Each one lasts until the other, or to the end of the line. A bracket doesn't change it.
+
 - Age is counted from the time the file system says the snapshot was made, and never from its name.
 
 - A run of filter options without an `--and` or `--or` between them is a group. Each group starts from the full list.
@@ -459,6 +461,8 @@ A run doesn't save anything for the next one. Each run reads what it needs from 
 - In version 1, root is rolled back from a rescue system, rather than set up to switch at the next boot. The switch needs the same boot loader work as boot environments, which come in version 2.
 
 - Using both `--and` and `--or` without brackets is an error, rather than `and` going first. Not everyone remembers which one goes first, and a wrong guess here deletes snapshots.
+
+- The case flags have GNU grep's names, `-i`, `--ignore-case`, and `--no-ignore-case`. `-ni` is tuksnap's own short form.
 
 - `[` and `]` group the filters, rather than parentheses, or numbered levels such as `--and2`. A `(` has to be escaped or quoted in every shell. A lone `[` gets through bash, zsh, fish, sh, csh, tcsh, and PowerShell as typed. `{` doesn't, in zsh, fish, or PowerShell. Nushell and xonsh read `[` as the start of a list, so `--begin-group` and `--end-group` are there for any shell.
 
