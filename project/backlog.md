@@ -121,7 +121,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Opened: 20261214-153841
 	- Opened by: t00mietum
 	- Related IDs: 2026121414195899
-	- Version and build: v1.0.0-rc.1
+	- Version and build: v1.0.0-beta.1
 	- Requirements:
 		- This is a sweeping override from the 2026-10-24 CICD reset. It supersedes any earlier decision that conflicts with it.
 		- A pre-push hook runs `cicd/cicd.bash --merge-gate` on a push to `main`. A push that changes only docs skips it, and the docs paths are listed in one place the hook reads.
@@ -135,7 +135,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Priority: High
 	- Opened: 20261214-141959
 	- Opened by: t00mietum
-	- Version and build: v1.0.0-rc.1
+	- Version and build: v1.0.0-beta.1
 	- Requirements:
 		- This is a sweeping override from the 2026-10-24 CICD reset. It supersedes any earlier decision that conflicts with it.
 		- Lint, build, and test in a container made from a pinned recipe in `cicd/container/`, with Go and the lint tools pinned.
@@ -150,7 +150,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Opened: 20261214-141959
 	- Opened by: t00mietum
 	- Prereq IDs: 2026121414195913
-	- Version and build: v1.0.0-rc.1
+	- Version and build: v1.0.0-beta.1
 	- Requirements:
 		- This is a sweeping override from the 2026-10-24 CICD reset. It supersedes any earlier decision that conflicts with it.
 		- Every container, image, and volume the pipeline makes is labeled with the project and the run, and containers are named after them.
@@ -164,14 +164,14 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Priority: High
 	- Opened: 20261214-141959
 	- Opened by: t00mietum
-	- Version and build: v1.0.0-rc.1
+	- Version and build: v1.0.0-beta.1
 	- Requirements:
 		- This is a sweeping override from the 2026-10-24 CICD reset. It supersedes any earlier decision that conflicts with it.
 		- The default run builds for and tests on each other OS as tuksnap supports it, and on Linux arm64. `--no-remote` skips them.
 		- Each box is held through the shared host lock while it's used, and a VM is put back the way it was found.
 		- A box that isn't there is a SKIP with a warning, never a failed run.
 	- Note: Until tuksnap touches the system, a cross-build and the tests are enough on each box.
-	- Note: rc.1 is Linux on Intel only, so by then this covers Linux arm64. The other OSes come with step 8 of the Plan in design.md.
+	- Note: For beta.1 this covers Linux arm64. The other OSes come with step 8 of the Plan in design.md.
 
 - A failed write to stdout or stderr is ignored, so tuksnap --help > /dev/full exits 0
 	- ID: 2026121317563477
@@ -250,7 +250,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Priority: Avg
 	- Opened: 20261214-141959
 	- Opened by: t00mietum
-	- Version and build: v1.0.0-rc.1
+	- Version and build: v1.0.0-beta.1
 	- Requirements:
 		- This is a sweeping override from the 2026-10-24 CICD reset. It supersedes any earlier decision that conflicts with it.
 		- A plain, `--quick`, or `--long` run syncs from upstream first, and ends with a publish stage that commits only the files the run changed.
@@ -261,7 +261,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 		- govulncheck runs in every full run.
 		- A demo GIF of the CLI, with a plain script of what it shows.
 	- Note: Fuzzing, the leak checks, and golangci-lint have their own items: 2026121317563488, 2026121317563498, and 2026121408385724.
-	- Note: rc.1 needs the Linux x86_64 release build. The macOS and FreeBSD builds come with step 8 of the Plan in design.md.
+	- Note: beta.1 needs the Linux x86_64 release build. The macOS and FreeBSD builds come with step 8 of the Plan in design.md.
 
 - A repeated --config or --desc is named by its long form, rather than as typed
 	- ID: 2026121317435480
@@ -307,7 +307,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Opened: 20261213-175634
 	- Opened by: t00mietum
 	- Target OS: Linux
-	- Version and build: v1.0.0-rc.1
+	- Version and build: v1.0.0-beta.1
 	- Requirements: A check that runs the main path many times in one process and compares heap and goroutine counts at the start and end, such as with goleak or runtime.MemStats. Worth it once tuksnap runs as a long job or touches the system.
 	- Estimated effort: Low
 	- Note: The checks job had no leak checker to run, 20261213. It ran the binary in a loop instead.
@@ -322,7 +322,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Opened: 20261213-175634
 	- Opened by: t00mietum
 	- Target OS: Linux
-	- Version and build: v1.0.0-rc.1
+	- Version and build: v1.0.0-beta.1
 	- Requirements: Go native fuzz tests over parseArgs and the filter parser, with properties rather than outputs, such as no panic, and --explain output that parses back to the same tree.
 	- Estimated effort: Low
 	- Note: The checks job found no Fuzz tests to run, 20261213.
@@ -354,11 +354,12 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Priority: Low
 	- Opened: 20261214-141959
 	- Opened by: t00mietum
-	- Version and build: After v1.0.0-rc.1, with macOS in step 8 of the Plan in design.md.
+	- Version and build: v1.0.0-beta.1
 	- Requirements:
 		- This is a sweeping override from the 2026-10-24 CICD reset. It supersedes any earlier decision that conflicts with it.
 		- Once tuksnap builds for macOS, a small GitHub workflow on the free arm64 macOS runner builds it, runs the tests, and tries the built program.
 	- Note: The repo is public, so the runner costs nothing.
+	- Note: 20261214, tuksnap already builds for macOS on x86_64 and arm64, and `go vet` passes there.
 
 - CICD reset: standard flags
 	- ID: 2026121414195899
