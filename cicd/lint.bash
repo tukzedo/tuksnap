@@ -13,6 +13,10 @@ set -euo pipefail
 
 repo="$(cd -P -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 cd -- "${repo}"
+# Job count and low priority, the same as a cicd.bash run.
+# shellcheck source=cicd/config.bash
+source cicd/config.bash
+fLowPriority
 
 type -P go >/dev/null || { printf 'lint: go is missing\n' >&2; exit 2; }
 
@@ -22,7 +26,7 @@ fail=0
 bad="$(gofmt -l source)"
 if [[ -n ${bad} ]]; then printf 'lint: gofmt wants changes in:\n%s\n' "${bad}" >&2; fail=1; fi
 
-(cd -- source && go vet ./...) || { printf 'lint: go vet\n' >&2; fail=1; }
+(cd -- source && GOMAXPROCS="${BUILD_JOBS}" go vet -p "${BUILD_JOBS}" ./...) || { printf 'lint: go vet\n' >&2; fail=1; }
 
 # Tracked and new files both, so a script nobody added yet still gets checked.
 mapfile -t files < <(git ls-files --cached --others --exclude-standard | while IFS= read -r f; do
@@ -51,3 +55,4 @@ printf 'lint: ok (%d shell files)\n' "${#files[@]}"
 
 ##	History:
 ##		- 2026-12-12: Created.
+##		- 2026-12-14: Takes the job count from config.bash, and runs at low priority. cicd.bash runs it as its lint step.

@@ -4,3 +4,6 @@
 **/bin
 **/.vscode/bookmarks.json
 **/__pycache__
+
+## Pipeline run logs and lint output, local only.
+cicd/artifacts/

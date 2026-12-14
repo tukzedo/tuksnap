@@ -53,6 +53,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 		- It's installed in `~/.go/bin`, and not on PATH everywhere, so the script finds it there or skips it with a warning, and never fails silently.
 		- Fix or pin what it reports now, such as the QF1001 hint in `args.go`. The errcheck finding is Bug 2026121317563477.
 	- Progress log:
+		- 20261214: `cicd/cicd.bash` runs `cicd/lint.bash` as its lint step, so adding it there covers every run.
 
 - Filters read in order, create takes name filters, and Btrfs names take the label
 	- ID: 2026121408385232
@@ -80,6 +81,62 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 		- 20261214: JC OK'd `-H`, `--or --inc`, and a prune rule with targets. No `--widen` or `--narrow`. JC set the start rule: anything that changes data and has no target has to say its start, and `--all` was his idea.
 		- 20261214: flisty's design.md got the same filter rules, now that they're settled.
 	- Decisions: Targets and filters together on one `create` are an error, since an error can be allowed later and a meaning can't be changed. Only the name filters work on `create`, since age and size describe snapshots. (20261214)
+
+- CICD reset: standard flags
+	- ID: 2026121414195899
+	- Type: Task
+	- Status: Started
+	- Priority: High
+	- Opened: 20261214-141959
+	- Opened by: t00mietum
+	- Requirements:
+		- This is a sweeping override from the 2026-10-24 CICD reset. It supersedes any earlier decision that conflicts with it.
+		- `cicd/cicd.bash` takes the standard flags, the same as the other projects.
+		- A pre-push hook runs `--merge-gate` on a push to `main`. A push that changes only docs skips it, and the docs paths are listed in one place the hook reads.
+		- A push to `dev` has no gate.
+	- Progress log:
+		- 20261214: `cicd/cicd.bash` takes every standard flag. The ones with nothing to do yet, such as `--no-container` and `--leakcheck`, are taken and say so. The pre-push hook is still to do.
+
+- CICD reset: containers
+	- ID: 2026121414195913
+	- Type: Task
+	- Status: Queued
+	- Priority: High
+	- Opened: 20261214-141959
+	- Opened by: t00mietum
+	- Requirements:
+		- This is a sweeping override from the 2026-10-24 CICD reset. It supersedes any earlier decision that conflicts with it.
+		- Lint, build, and test in a container made from a pinned recipe in `cicd/container/`, with Go and the lint tools pinned.
+		- Fall back to the host when docker is missing or the image can't be built, and say so in one line. `--no-container` runs on the host.
+		- The container gets the run's CPU share, its memory cap, and low priority inside.
+
+- CICD reset: container cleanup
+	- ID: 2026121414195926
+	- Type: Task
+	- Status: Queued
+	- Priority: High
+	- Opened: 20261214-141959
+	- Opened by: t00mietum
+	- Prereq IDs: 2026121414195913
+	- Requirements:
+		- This is a sweeping override from the 2026-10-24 CICD reset. It supersedes any earlier decision that conflicts with it.
+		- Every container, image, and volume the pipeline makes is labeled with the project and the run, and containers are named after them.
+		- At the end of a run, failed or stopped too, the run's containers, the project's dangling images, and its image tags older than the newest 2 are removed.
+		- Nothing without the project's label is touched, and the shared build cache is never pruned.
+
+- CICD reset: other hosts and VMs
+	- ID: 2026121414195939
+	- Type: Task
+	- Status: Queued
+	- Priority: High
+	- Opened: 20261214-141959
+	- Opened by: t00mietum
+	- Requirements:
+		- This is a sweeping override from the 2026-10-24 CICD reset. It supersedes any earlier decision that conflicts with it.
+		- The default run builds for and tests on each other OS as tuksnap supports it, and on Linux arm64. `--no-remote` skips them.
+		- Each box is held through the shared host lock while it's used, and a VM is put back the way it was found.
+		- A box that isn't there is a SKIP with a warning, never a failed run.
+	- Note: Until tuksnap touches the system, a cross-build and the tests are enough on each box.
 
 - A failed write to stdout or stderr is ignored, so tuksnap --help > /dev/full exits 0
 	- ID: 2026121317563477
@@ -115,6 +172,23 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Estimated effort: Low
 	- Origin: alpha1-1, commit 76a1500. Findings row F4. Code Review 20261213 item 1.
 	- Note: Severity P2. It can only do harm once the age filter is built, so the fix can go in with that step.
+
+- CICD reset: CICD process gaps
+	- ID: 2026121414195952
+	- Type: Task
+	- Status: Queued
+	- Priority: Avg
+	- Opened: 20261214-141959
+	- Opened by: t00mietum
+	- Requirements:
+		- This is a sweeping override from the 2026-10-24 CICD reset. It supersedes any earlier decision that conflicts with it.
+		- A plain, `--quick`, or `--long` run syncs from upstream first, and ends with a publish stage that commits only the files the run changed.
+		- Release builds for Linux, macOS, and FreeBSD, on x86_64 and arm64, with `.deb`, `.rpm`, and `.pkg` packages and a checksums file. The version is in every file name, and README says the builds are reproducible.
+		- The native release build is dogfooded, with a dogfood script like the other projects have.
+		- A profiling step makes flame graphs and a short report, and `--quick` skips it.
+		- govulncheck runs in every full run.
+		- A demo GIF of the CLI, with a plain script of what it shows.
+	- Note: Fuzzing, the leak checks, and golangci-lint have their own items: 2026121317563488, 2026121317563498, and 2026121408385724.
 
 - delete's error for a missing filter says it never takes every snapshot, but --inc '*' does
 	- ID: 2026121317492880
@@ -162,6 +236,8 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Requirements: A check that runs the main path many times in one process and compares heap and goroutine counts at the start and end, such as with goleak or runtime.MemStats. Worth it once tuksnap runs as a long job or touches the system.
 	- Estimated effort: Low
 	- Note: The checks job had no leak checker to run, 20261213. It ran the binary in a loop instead.
+	- Progress log:
+		- 20261214: Every pipeline run has `go test -race` now. goleak's check after each package's tests goes in with this item, and so does a leak step in `cicd/cicd.bash` that `--leakcheck` and `--no-leakcheck` turn on and off.
 
 - Add fuzz tests for argument and filter parsing
 	- ID: 2026121317563488
@@ -174,6 +250,8 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Requirements: Go native fuzz tests over parseArgs and the filter parser, with properties rather than outputs, such as no panic, and --explain output that parses back to the same tree.
 	- Estimated effort: Low
 	- Note: The checks job found no Fuzz tests to run, 20261213.
+	- Progress log:
+		- 20261214: `cicd/cicd.bash` has no fuzz step yet. This item adds one, with a short run of each target, and a `fuzz` area for `--backlog-run-quick`.
 
 - buildFilters checks for a leftover ] that expr already refuses, so the check never runs
 	- ID: 2026121317492891
@@ -190,6 +268,18 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Estimated effort: Low
 	- Origin: alpha1-1, commit 76a1500. Findings row F6. Code Review 20261213 item 3.
 	- Note: Severity P3, dead code.
+
+- CICD reset: macOS runner
+	- ID: 2026121414195965
+	- Type: Task
+	- Status: Queued
+	- Priority: Low
+	- Opened: 20261214-141959
+	- Opened by: t00mietum
+	- Requirements:
+		- This is a sweeping override from the 2026-10-24 CICD reset. It supersedes any earlier decision that conflicts with it.
+		- Once tuksnap builds for macOS, a small GitHub workflow on the free arm64 macOS runner builds it, runs the tests, and tries the built program.
+	- Note: The repo is public, so the runner costs nothing.
 
 - Milestone - v1.0.0-alpha.1, every command and option is parsed
 	- ID: 2026121316111022
