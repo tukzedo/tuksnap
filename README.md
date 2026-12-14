@@ -181,7 +181,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/tukzedo/tuksnap/main/install
 
 - It uses sane defaults, says what it'll do, and asks before changing anything. Pass `--help` for the options.
 
-- It installs to `/usr/local/sbin/tuksnap` with sudo, or to `~/.local/bin/tuksnap` for one account. Root's cron job needs the system install.
+- It installs to `/usr/local/sbin/tuksnap`, using sudo when not run as root.
 
 ### DIY
 

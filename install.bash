@@ -2,7 +2,7 @@
 # shellcheck disable=SC2317  ## unreachable-after-exit false positives in dispatchers
 
 ##	Purpose:
-##		- One-line installer for tuksnap. Finds the newest stable or dev release on GitHub, checks the binary for this OS and CPU against the release's sums file, and puts it in /usr/local/sbin, or in ~/.local/bin for one account.
+##		- One-line installer for tuksnap. Finds the newest stable or dev release on GitHub, checks the binary for this OS and CPU against the release's sums file, and puts it in /usr/local/sbin.
 ##		- Says what it'll do and asks first, unless given --yes. When the same bytes are already in place it changes nothing, so it's safe to run again.
 ##		- Runs on Bash 3.2 and up, so no namerefs, mapfile, or associative arrays. Needs curl or wget, and one of sha256sum, shasum, or openssl.
 ##	Syntax:
@@ -22,10 +22,8 @@ ghRepo="tukzedo/tuksnap"
 appName="tuksnap"
 exeName="tuksnap"
 
-##	System is the default since root's cron runs it, and root shouldn't run a binary that an ordinary account can overwrite.
-defaultTarget="system"
+##	System only. Root's cron runs it, and root shouldn't run a binary an ordinary account can overwrite.
 systemBinDir="/usr/local/sbin"
-userBinDir="${HOME}/.local/bin"
 
 ##	{exe} {version} {os} {arch} are filled in. {os} is linux, macos, freebsd, or illumos, and {arch} is x86_64 or arm64.
 assetPattern="{exe}-{version}-{os}-{arch}"
@@ -53,8 +51,9 @@ function fHelp() {
 ${appName} installer ${installerVersion}
 
 Downloads the newest ${appName} release from GitHub, checks its sha256, and
-installs it. It prints what it's about to do and asks first, and it does
-nothing at all when the installed copy is already current.
+installs it to ${systemBinDir}, using sudo when not run as root. It prints
+what it's about to do and asks first, and it does nothing at all when the
+installed copy is already current.
 
 Usage:
   bash <(curl -fsSL ${rawBase}/install.bash) [options]
@@ -62,14 +61,9 @@ Usage:
 Options:
   --release stable|dev   stable (default): newest full release
                          dev:              newest release, pre-releases included
-  --target  system|user  system (default): ${systemBinDir} (uses sudo)
-                         user:             ${userBinDir}, no root needed
   --yes, -y              skip the confirmation prompt
   --version              print this installer's version and exit
   --help, -h             show this text
-
-A user install is fine for listing snapshots. The cron job runs as root, so
-use a system install for that.
 
 The operating system, the CPU architecture, and the matching release asset are
 all detected, so there's nothing to pass for them.
@@ -266,17 +260,11 @@ function fCanWrite() {
 	[[ -w "${dir}" ]]
 }
 
-##	fPathNote <dir> <file> <target> - how to run it when <dir> isn't on PATH. A non-root PATH often leaves out sbin, and sudo's has it.
+##	fPathNote <dir> <file> - a non-root PATH often leaves out sbin, and sudo's has it.
 function fPathNote() {
 	case ":${PATH}:" in *":${1}:"*) return 0 ;; esac
 	echo
-	if [[ "${3}" = "system" ]]; then
-		echo "Note: ${1} isn't on this account's PATH. Run it as 'sudo ${exeName}', or in full: ${2}"
-		return 0
-	fi
-	echo "Note: ${1} isn't on your PATH, so '${exeName}' won't be found by name yet."
-	echo "  Add it with:  echo 'export PATH=\"${1}:\$PATH\"' >> ~/.profile"
-	echo "  Until then, run it in full:  ${2}"
+	echo "Note: ${1} isn't on this account's PATH. Run it as 'sudo ${exeName}', or in full: ${2}"
 }
 
 ##	Global, since the EXIT trap fires after fMain returns, and `set -u` would fail a good install on a local gone out of scope.
@@ -330,19 +318,16 @@ function fMain() {
 		*)                           [[ -n "${osProblem}" ]] || osProblem="unrecognized CPU architecture: ${machine}" ;;
 	esac
 
-	local release="stable" target="${defaultTarget}" assumeYes=0
+	local release="stable" assumeYes=0
 	while [[ "$#" -gt 0 ]]; do case "${1}" in
 		--release)   [[ "$#" -ge 2 ]] || fFail "--release needs a value: stable or dev"; release="${2}"; shift 2 ;;
 		--release=*) release="${1#*=}"; shift ;;
-		--target)    [[ "$#" -ge 2 ]] || fFail "--target needs a value: system or user"; target="${2}"; shift 2 ;;
-		--target=*)  target="${1#*=}"; shift ;;
 		--yes|-y)    assumeYes=1; shift ;;
 		--version)   echo "${appName} installer ${installerVersion}"; echo; exit 0 ;;
 		-h|--help)   fHelp; exit 0 ;;
 		*)           fFail "unknown option: ${1}" "Run with --help to see the options." ;;
 	esac; done
 	case "${release}" in stable|dev) : ;; *) fFail "--release must be stable or dev (got '${release}')" ;; esac
-	case "${target}" in user|system) : ;; *) fFail "--target must be system or user (got '${target}')" ;; esac
 
 	[[ -z "${osProblem}" ]] || fFail "${osProblem}" \
 		"No ${appName} build is published for this platform." \
@@ -422,37 +407,27 @@ function fMain() {
 		exit 1
 	fi
 
-	local destDir destFile sudoCmd=""
-	if [[ "${target}" = "user" ]]; then
-		destDir="${userBinDir}"
-	else
-		destDir="${systemBinDir}"
-		if [[ "$(id -u)" != "0" ]]; then
-			command -v sudo >/dev/null 2>&1 \
-				|| fFail "a system install needs root, and sudo isn't installed" \
-					"Re-run as root, or use --target user to install under \$HOME instead."
-			sudoCmd="sudo"
-		fi
+	local destDir="${systemBinDir}" destFile sudoCmd=""
+	if [[ "$(id -u)" != "0" ]]; then
+		command -v sudo >/dev/null 2>&1 \
+			|| fFail "installing needs root, and sudo isn't installed" \
+				"Re-run as root."
+		sudoCmd="sudo"
 	fi
 	destFile="${destDir}/${exeName}"
 
 	if [[ -f "${destFile}" ]] && [[ "$(fSha256 "${destFile}")" = "${wantSha}" ]]; then
 		echo
 		echo "Already up to date: ${destFile} is ${tag}. Nothing to do."
-		fPathNote "${destDir}" "${destFile}" "${target}"
+		fPathNote "${destDir}" "${destFile}"
 		echo
 		exit 0
 	fi
 
-	##	Catch a permission problem before the download rather than after.
+	##	Root on a read-only /usr/local, say. Caught before the download rather than after.
 	if [[ -z "${sudoCmd}" ]] && ! fCanWrite "${destDir}"; then
-		if [[ "${target}" = "user" ]]; then
-			fFail "no permission to write to ${destDir}" \
-				"Check who owns it: ls -ld ${destDir}"
-		else
-			fFail "no permission to write to ${destDir}" \
-				"Re-run under sudo, or use --target user to install under \$HOME instead."
-		fi
+		fFail "no permission to write to ${destDir}" \
+			"Check whether it's on a read-only file system: ls -ld ${destDir}"
 	fi
 
 	echo
@@ -463,7 +438,6 @@ function fMain() {
 	echo "  Verify:   sha256 against ${sums}"
 	echo "  Install:  ${destFile}"
 	[[ -z "${sudoCmd}" ]] || echo "  Elevation: the install steps run under sudo"
-	[[ "${target}" != "user" ]] || echo "  Note:     root's cron job needs a system install, so this one is for listing only"
 	echo
 	if [[ "${assumeYes}" != "1" ]]; then
 		local answered=0
@@ -505,7 +479,7 @@ function fMain() {
 	}
 
 	echo "Installed ${appName} ${tag} to ${destFile}"
-	fPathNote "${destDir}" "${destFile}" "${target}"
+	fPathNote "${destDir}" "${destFile}"
 	echo
 }
 
@@ -520,4 +494,4 @@ if [[ "${BASH_SOURCE[0]:-}" = "${0}" ]] || [[ -z "${BASH_SOURCE[0]:-}" ]]; then
 fi
 
 ##	History:
-##		- 20261214: Created. Installs to /usr/local/sbin by default.
+##		- 20261214: Created. Installs to /usr/local/sbin only.
