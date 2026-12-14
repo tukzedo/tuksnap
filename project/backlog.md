@@ -59,7 +59,8 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 		- Btrfs snapshots are found on every mounted Btrfs file system, and named as `Targets` and `Filters` say: `<label>/<subvolume>@<snapshot>` in the bsnaps layout, and `<label>/<its own path>` anywhere else.
 			- A target picks its snapshots outside bsnaps too, by the source Btrfs records, as `Other snapshot tools` in design.md says.
 			- A Btrfs snapshot's size is `-` without quotas, and a size option there is an error, as `Filters` says.
-			- A file system without a label waits for its config name, in 2026121408494752. Until then its subvolumes are picked by path.
+			- A target can leave off the label when the path alone picks one subvolume. A path on 2 file systems is an error that lists both, as `Targets` says.
+			- A file system without a label has its subvolumes named by path alone. Its config name comes in 2026121408494752.
 		- Targets, `-r`, `--type`, `--match`, and every filter pick from that list, read left to right as `Filters` says.
 		- The table, `--names`, `--json`, and `--no-headers` print as `Output` says.
 		- `list --dry-run` prints the `zfs` and `btrfs` commands and doesn't run them.
@@ -97,7 +98,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 		- `create` can take name filters in place of targets, and snapshots every dataset or subvolume they pick.
 		- Targets and filters on one `create` are an error.
 		- Filters follow design.md's `Filters` as rewritten on 20261214: read left to right, `--inc` adds, `--exc` removes, and `--widen` and groups are gone. `--explain` prints one line per filter.
-		- Targets follow design.md's new `Targets`: `<label>/<subvolume path>` for Btrfs, a leading `/` for paths, and `--type` and `--match`. This item only parses them and checks them against each other. `list` and `create --dry-run` use them on the system, in their own items.
+		- Targets follow design.md's new `Targets`: `<label>/<subvolume path>` for Btrfs, or the path alone where that picks one subvolume, a leading `/` for paths, and `--type` and `--match`. This item only parses them and checks them against each other. `list` and `create --dry-run` use them on the system, in their own items.
 		- Update the help text in `text.go`, README's filter paragraph, and the tests that use the old rules.
 		- Added 20261214, all in design.md: `-n` for `--dry-run`, `-r` and `--recursive` on `create`, `list`, and `delete`, `-o` and `-a` for `--or` and `--and`, `--not --or` as an error, `rollback --no-save-current`, and `--explain` on `create` and `prune`. The size error needs the system, so it goes in with `list`, in 2026121415292985.
 		- Added later on 20261214, all in design.md: `--match path` for wildcards too, a target read as typed, a Btrfs snapshot named `<label>/<subvolume>@<snapshot>`, no `:` in a new description, `list` with `--names`, `--json`, and `--no-headers`, and `--or --inc` and `--and --inc` allowed after a line that started from everything, where a bare `--inc` is an error. The config's prune rule as one string comes with the config, in a later step.
@@ -289,12 +290,13 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Opened: 20261214-084947
 	- Opened by: t00mietum
 	- Related IDs: 2026121415292985
-	- Version and build: v1.0.0-rc.1
+	- Version and build: v1.0.0-beta.1
 	- Requirements:
 		- A `btrfs` target in the config can name its file system, such as `root` for b23's unlabeled root, so its subvolumes get names like `root/@home`.
 		- The name works wherever a label does, in targets and filters.
 	- Progress log:
 		- 20261214: Narrowed from a short name for each subvolume, since design.md's `Targets` now names a subvolume `<label>/<subvolume path>`.
+		- 20261214: JC set the label as optional when the path alone picks one subvolume, so this name is needed only where 2 file systems share a path. `list` builds that rule in 2026121415292985.
 	- Needs more thought:
 		- A config name on a file system that has a label: an error, or it wins.
 		- A config name that's also a ZFS pool name is probably an error when the config loads.
