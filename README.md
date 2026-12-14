@@ -174,7 +174,7 @@ There's no release yet. Once there is, packages and an install script will be on
 
 ~~~bash
 cd source
-CGO_ENABLED=0 go build -o tuksnap .
+CGO_ENABLED=0 go build -o tuksnap ./cmd/tuksnap
 sudo install -m 0755 tuksnap /usr/local/sbin/
 ~~~
 
