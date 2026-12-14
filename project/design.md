@@ -125,7 +125,7 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 
 - An argument without a dash names what to work on, such as a ZFS dataset, a Btrfs subvolume, or a path. `Targets` has the rules.
 	- `create` needs at least one, or name filters in their place. Both on one line is an error. `list` and `delete` take any number, and none means all of them.
-	- `rollback` takes one, which names the snapshot to go back to. On ZFS that's `pool/dataset@snapshot`. On Btrfs it's `<label>/<subvolume>@<snapshot>`, or the snapshot's path.
+	- `rollback` takes one, which names the snapshot to go back to. On ZFS that's `pool/dataset@snapshot`. On Btrfs it's `<label>/<subvolume>@<snapshot>`, or the snapshot's path. The label can be left off as `Targets` says.
 	- `auto`, `prune`, `install`, and `uninstall` don't take any, since their targets come from the config.
 	- An empty one is an error.
 
@@ -137,9 +137,11 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 
 - A ZFS dataset is named as ZFS names it, `pool/dataset`.
 
-- A Btrfs subvolume is named by its file system's label and its path inside the file system, such as `bf7/@home`. The label is required, since 2 Btrfs file systems can each have an `@home`.
+- A Btrfs subvolume is named by its file system's label and its path inside the file system, such as `bf7/@home`.
 	- The label is the file system's own name, set by `mkfs.btrfs -L` or `btrfs filesystem label`.
-	- A file system without a label can get a name in the config. Otherwise its subvolumes are picked by path.
+	- A file system without a label can get a name in the config, which works wherever a label does.
+	- The label can be left off when the path alone picks one subvolume. `@home` works while only one Btrfs file system has an `@home`. Once 2 have one, it's an error that lists both.
+	- A file system with no label and no name in the config has its subvolumes named by path alone, such as `@home`.
 	- Subvolume IDs aren't names, since each file system numbers its own from 256.
 
 - A name that starts with `/` is a path. It picks the ZFS dataset or the Btrfs subvolume mounted there, or the Btrfs subvolume at that path.
@@ -208,6 +210,7 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 - A pattern is matched against the full name, or the full path when it starts with `/`, as `Targets` says. A wildcard pattern has to match the whole of it, and its `*` matches a `/` too, so `*/home/*` works. A regular expression can match any part of it.
 	- A snapshot's name is `pool/dataset@snapshot` on ZFS.
 	- On Btrfs it's `<label>/<subvolume>@<snapshot>` for a snapshot in the bsnaps layout, such as `bf7/@home@0s7kf0g_20261101-010000_utcm0800_tuksnap_hourly`. It's split at the last `@`. A snapshot anywhere else is `<label>/<its own path>`.
+		- A pattern is matched against the name as `list` prints it. That has the label, or the config's name, whenever the file system has one, so `*@home@*` picks an `@home` on any of them.
 	- Its path is under `.zfs/snapshot/` on ZFS, and the snapshot subvolume's path on Btrfs.
 
 - An escape in a wildcard pattern is written as in shcl, with a name between 2 `◉` marks, and the character it names is never a wildcard:
@@ -560,7 +563,7 @@ A run doesn't save anything for the next one. Each run reads what it needs from 
 
 - A size option on a snapshot of unknown size is an error, rather than a quiet miss. With `--not`, a quiet miss would pick every snapshot whose size isn't known.
 
-- A Btrfs name needs its file system's label. A subvolume path such as `@home` can be on any Btrfs disk, and subvolume IDs start over on each one.
+- A Btrfs name can leave off its file system's label only while the path picks one subvolume. A subvolume path such as `@home` can be on any Btrfs disk, and subvolume IDs start over on each one. When a second disk with an `@home` is added, a bare `@home` becomes an error rather than a guess at which one was meant.
 
 - `--type all` picks both kinds of file system, rather than an `--xdev` option. In find, du, and rsync, `-xdev` or `-x` means staying on one file system.
 
