@@ -606,7 +606,7 @@ A run doesn't save anything for the next one. Each run reads what it needs from 
 
 2. Version 1.0.0-alpha.2. It's meant to be quick:
 	- Every option parses as this design says now.
-	- The filters, `--explain`, and `list` work on ZFS.
+	- The filters, `--explain`, and `list` work on ZFS and Btrfs. `list --dry-run` prints the commands it would run, without running them.
 	- `--dry-run` works on `create` with ZFS targets, and on `install` and `uninstall`. `create` reads the system only to check that each target is a ZFS dataset.
 	- Any other command still says it isn't done yet.
 

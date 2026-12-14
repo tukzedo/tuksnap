@@ -56,7 +56,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Progress log:
 		- 20261214: `cicd/cicd.bash` runs `cicd/lint.bash` as its lint step, so adding it there covers every run.
 
-- Milestone - v1.0.0-alpha.2, the new syntax, list on ZFS, and a dry run of create, install, and uninstall
+- Milestone - v1.0.0-alpha.2, the new syntax, list on ZFS and Btrfs, and a dry run of create, install, and uninstall
 	- ID: 2026121415292955
 	- Type: Task
 	- Status: Queued
@@ -68,13 +68,15 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Requirements:
 		- It's meant to be quick, and is step 2 of the Plan in design.md.
 		- Every option settled on 20261214 parses as design.md says, in 2026121408385232.
-		- `list` works on ZFS, with every filter and output option.
+		- `list` works on ZFS and Btrfs, with every filter and output option.
 		- `--dry-run` works on `create` with ZFS targets, and on `install` and `uninstall`.
 		- Any other command still says it isn't built yet, `--dry-run` or not.
 		- The small open bugs from alpha.1, and golangci-lint in the lint step, go in too.
 	- Note: Its children point here with Parent ID.
+	- Progress log:
+		- 20261214: JC added Btrfs to `list`, and OK'd `list --dry-run` printing the commands without running them.
 
-- list works on ZFS
+- list works on ZFS and Btrfs
 	- ID: 2026121415292985
 	- Type: Feature
 	- Status: Queued
@@ -86,12 +88,15 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Target OS: Linux
 	- Version and build: v1.0.0-alpha.2
 	- Requirements:
-		- One `zfs list` call gets every snapshot, as `Constraints and assumptions` in design.md says.
+		- One `zfs list` call gets every ZFS snapshot, as `Constraints and assumptions` in design.md says.
+		- Btrfs snapshots are found on every mounted Btrfs file system, and named as `Targets` and `Filters` say: `<label>/<subvolume>@<snapshot>` in the bsnaps layout, and `<label>/<its own path>` anywhere else.
+			- design.md's `Needs more thought` item on finding snapshots outside bsnaps gets settled here, and the answer goes in design.md.
+			- A Btrfs snapshot's size is `-` without quotas, and a size option there is an error, as `Filters` says.
+			- A file system without a label waits for its config name, in 2026121408494752. Until then its subvolumes are picked by path.
 		- Targets, `-r`, `--type`, `--match`, and every filter pick from that list, read left to right as `Filters` says.
 		- The table, `--names`, `--json`, and `--no-headers` print as `Output` says.
-		- `list --dry-run` prints the `zfs` command and doesn't run it.
-		- Tests run against a stand-in `zfs` script, as `Testing` in design.md says.
-		- A Btrfs target, or a pattern that only Btrfs could match, says Btrfs isn't built yet.
+		- `list --dry-run` prints the `zfs` and `btrfs` commands and doesn't run them.
+		- Tests run against stand-in `zfs` and `btrfs` scripts, as `Testing` in design.md says.
 
 - create --dry-run on ZFS
 	- ID: 2026121415293015
