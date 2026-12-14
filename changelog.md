@@ -27,3 +27,5 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - Every command takes `--version`, `--help`, `--about`, and `--donate`. The version is 1.0.0-alpha.1.
+
+- `install.bash`, a one-line installer that checks the download's sha256 and asks before it changes anything.

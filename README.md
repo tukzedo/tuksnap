@@ -41,6 +41,7 @@ tank/home@0s7sxcf_20261103-114207_utcm0800_before-kernel-upgrade
 	- [Snapshot names](#snapshot-names)
 - [Usage](#usage)
 - [Installation](#installation)
+	- [Direct stable and dev install scripts](#direct-stable-and-dev-install-scripts)
 	- [DIY](#diy)
 - [Set up development environment](#set-up-development-environment)
 - [Support](#support)
@@ -168,7 +169,19 @@ The config is `/etc/tuksnap/config.shcl`. `auto` and `prune` need it, and the ot
 
 ## Installation
 
-There's no release yet. Once there is, packages and an install script will be on the [releases page](https://github.com/tukzedo/tuksnap/releases).
+There's no release yet. Once there is, packages will be on the [releases page](https://github.com/tukzedo/tuksnap/releases), and the script below will install the newest build.
+
+### Direct stable and dev install scripts
+
+For Linux, macOS, FreeBSD, and illumos:
+
+~~~bash
+bash <(curl -fsSL https://raw.githubusercontent.com/tukzedo/tuksnap/main/install.bash)
+~~~
+
+- It uses sane defaults, says what it'll do, and asks before changing anything. Pass `--help` for the options.
+
+- It installs to `/usr/local/sbin/tuksnap` with sudo, or to `~/.local/bin/tuksnap` for one account. Root's cron job needs the system install.
 
 ### DIY
 
