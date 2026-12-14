@@ -24,7 +24,7 @@ Pre-v1.0.0 backlog. After that, work moves to GitHub Issues.
 
 Sorted per the notes in [Template](#template). A milestone is a Task, and its items point to it with Parent ID.
 
-- Short names for Btrfs subvolumes in the config, for targets and filters
+- A name in the config for a Btrfs file system without a label
 	- ID: 2026121408494752
 	- Type: Enhancement
 	- Status: Queued
@@ -32,12 +32,13 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Opened: 20261214-084947
 	- Opened by: t00mietum
 	- Requirements:
-		- A `btrfs` target in the config can have a short name, such as `bf7` for `/mnt/bfs/bf7`.
-		- The short name works as a target on the command line, and filters match it.
+		- A `btrfs` target in the config can name its file system, such as `root` for b23's unlabeled root, so its subvolumes get names like `root/@home`.
+		- The name works wherever a label does, in targets and filters.
+	- Progress log:
+		- 20261214: Narrowed from a short name for each subvolume, since design.md's `Targets` now names a subvolume `<label>/<subvolume path>`.
 	- Needs more thought:
-		- Whether list output shows the short name or the path.
-		- A short name that's also a ZFS pool or dataset name is probably an error when the config loads.
-		- Whether ZFS targets get short names too.
+		- A config name on a file system that has a label: an error, or it wins.
+		- A config name that's also a ZFS pool name is probably an error when the config loads.
 
 - Add golangci-lint to cicd/lint.bash
 	- ID: 2026121408385724
@@ -53,7 +54,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 		- Fix or pin what it reports now, such as the QF1001 hint in `args.go`. The errcheck finding is Bug 2026121317563477.
 	- Progress log:
 
-- create takes name filters in place of targets
+- Filters read in order, create takes name filters, and Btrfs names take the label
 	- ID: 2026121408385232
 	- Type: Enhancement
 	- Status: Queued
@@ -64,14 +65,16 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 		- `create --desc[ription][=]TEXT` stays, and `create` takes any number of targets, as design.md says now.
 		- `create` can take name filters in place of targets, and snapshots every dataset or subvolume they pick.
 		- Targets and filters on one `create` are an error.
-		- design.md: `Filters` says `create` takes them too.
+		- Filters follow design.md's `Filters` as rewritten on 20261214: read left to right, `--inc` adds, `--exc` removes, and `--widen` and groups are gone. `--explain` prints one line per filter.
+		- Targets follow design.md's new `Targets`: `<label>/<subvolume path>` for Btrfs, a leading `/` for paths, and `--type` and `--match`. In alpha these only parse and check each other.
+		- Update the help text in `text.go`, README's filter paragraph, and the tests that use the old rules.
 	- Progress log:
 		- 20261214: JC went back to `--desc`, so `create` takes several targets, as in `create --desc pre-install zf10 zf13 /mnt/bfs/bf7 /`.
 		- 20261214: JC set the filter rework so far. `--widen` goes. `--not` and `--or` stay. `--or --exc` is an error. Filters never start from everything, so the first one is an `--inc`, for flisty too.
+		- 20261214: design.md rewritten with JC's calls. tuksnap starts from `--inc '*'` when the first filter isn't an `--inc`, and the Btrfs label is required, per JC. Dropping Btrfs IDs and `--xdev`, `--match name|path`, and the error for an exact name that picks 2 things were my calls.
 	- Decisions: Targets and filters together on one `create` are an error, since an error can be allowed later and a meaning can't be changed. Only the name filters work on `create`, since age and size describe snapshots. (20261214)
 	- Needs more thought:
-		- How `--inc`, `--exc`, age, and size combine when read in order. Under discussion with JC, 20261214.
-		- How a name or a path picks a ZFS dataset or a Btrfs subvolume, and whether `--type` and `--match` are needed. Under discussion with JC, 20261214.
+		- Whether flisty takes the same rules. JC said yes once they're settled.
 
 - A failed write to stdout or stderr is ignored, so tuksnap --help > /dev/full exits 0
 	- ID: 2026121317563477
