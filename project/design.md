@@ -24,6 +24,7 @@ Design, requirements, and direction. The pre-v1.0.0 bug and feature list is in `
 - [Constraints and assumptions](#constraints-and-assumptions)
 - [Requirements](#requirements)
 	- [Commands](#commands)
+	- [Targets](#targets)
 	- [Common options](#common-options)
 	- [Filters](#filters)
 	- [Manual delete](#manual-delete)
@@ -122,8 +123,8 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 | `rollback`             | Keeps the current state, then rolls a dataset back to an older snapshot.
 | `install`, `uninstall` | Adds or removes the cron entry.
 
-- An argument without a dash names what to work on, such as a pool, a dataset, or a Btrfs mount point.
-	- `create` needs at least one. `list` and `delete` take any number, and none means all of them.
+- An argument without a dash names what to work on, such as a ZFS dataset, a Btrfs subvolume, or a path. `Targets` has the rules.
+	- `create` needs at least one, or name filters in their place. Both on one line is an error. `list` and `delete` take any number, and none means all of them.
 	- `rollback` takes one, which names the snapshot to go back to. On ZFS that's `pool/dataset@snapshot`, and on Btrfs it's the snapshot's path.
 	- `auto`, `prune`, `install`, and `uninstall` don't take any, since their targets come from the config.
 	- An empty one is an error.
@@ -131,6 +132,26 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 - `create --desc[ription][=]TEXT` gives the description. It's an option, since an argument without a dash is a target.
 
 - `list`, `delete`, and `rollback` work on any snapshot, whoever made it.
+
+### Targets
+
+- A ZFS dataset is named as ZFS names it, `pool/dataset`.
+
+- A Btrfs subvolume is named by its file system's label and its path inside the file system, such as `bf7/@home`. The label is required, since 2 Btrfs file systems can each have an `@home`.
+	- The label is the file system's own name, set by `mkfs.btrfs -L` or `btrfs filesystem label`.
+	- A file system without a label can get a name in the config. Otherwise its subvolumes are picked by path.
+	- Subvolume IDs aren't names, since each file system numbers its own from 256.
+
+- A name that starts with `/` is a path. It picks the ZFS dataset or the Btrfs subvolume mounted there, or the Btrfs subvolume at that path.
+
+- A filter pattern follows the same rule. A wildcard pattern that starts with `/` is matched against paths, and any other against names.
+	- A regular expression is matched against names, unless `--match path` comes before it. `--match name` sets it back.
+
+- `--type zfs` and `--type btrfs` limit what's picked to one kind of file system. `--type all` is the default.
+
+- `--type` and `--match` last until they're given again, or to the end of the line, as `-i` does.
+
+- An exact name or path that picks more than one thing is an error, which lists what it picked. A pattern can pick any number, of either kind.
 
 ### Common options
 
@@ -150,16 +171,29 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 
 ### Filters
 
-`list`, `delete`, and the config's prune rules all take the same filter options.
+`list`, `delete`, and the config's prune rules all take the same filter options. `create` takes the ones that work on names: `--inc`, `--exc`, brackets, `--not`, `--or`, `--and`, `--type`, `--match`, and the case options. Age and size describe snapshots, so they're an error on `create`.
 
-- A filter option narrows the list it's given. The options are read left to right, and each one works on what the one before it left:
-	- `--inc[lude][-g[lob]][=]PATTERN` keeps the snapshots whose name matches a wildcard pattern, and `--exc[lude][-g[lob]][=]PATTERN` drops them.
-	- `--inc[lude]-r[egex][=]PATTERN` and `--exc[lude]-r[egex][=]PATTERN` do the same with a regular expression.
+- The filter options:
+	- `--inc[lude][-g[lob]][=]PATTERN` and `--exc[lude][-g[lob]][=]PATTERN` match a wildcard pattern.
+	- `--inc[lude]-r[egex][=]PATTERN` and `--exc[lude]-r[egex][=]PATTERN` match a regular expression.
 	- `--older-than[=]AGE` and `--newer-than[=]AGE` take a number and a unit, such as `36h` or `6mon`. The units are `min`, `h`, `d`, `w`, `mon`, and `y`, and the longer forms like `hours` work too.
 	- `--larger-than[=]SIZE` and `--smaller-than[=]SIZE` take a number and a unit, such as `500MB` or `2GiB`. `MB` is 1000 times 1000 bytes and `MiB` is 1024 times 1024, as in flisty.
 		- A unit can be in any case, and `B` is bytes. A size without a unit is an error.
 
-- A pattern is matched against the full name. On ZFS that's `pool/dataset@snapshot`, and on Btrfs it's the snapshot's path. A wildcard pattern has to match the whole name, and its `*` matches a `/` too, so `*/home/*` works. A regular expression can match any part of it.
+- The filters are read strictly left to right, and each one works on the list so far. Nothing goes first, the way "and" goes before "or" in find.
+	- The list starts empty, and the first filter is an `--inc`, or a bracket that starts with one. When the first filter is anything else, tuksnap starts as if `--inc '*'` came before it.
+	- `--inc` adds what matches, and `--exc` removes what matches.
+	- An age option, a size option, or a bracket keeps only what matches.
+	- `--or` before an age option, a size option, or a bracket makes it add what matches instead.
+	- `--and` before an `--inc` makes it keep only what matches. `--inc 'tank/*' --and --inc '*_hourly'` picks the hourly snapshots in `tank`.
+	- `--or` and `--and` anywhere else are errors. `--or --exc B` would add everything that doesn't match `B`, which `--or [ --inc '*' --exc B ]` says plainly.
+	- `--not` goes before an age option, a size option, or a bracket, and flips what it matches. Before `--inc` or `--exc` it's an error, which names the other option.
+
+- `--inc '*_hourly' --older-than 60d --inc '*_daily'` takes the hourly snapshots and keeps the ones older than 60 days. It then adds every daily snapshot, of any age.
+
+- A pattern is matched against the full name, or the full path when it starts with `/`, as `Targets` says. A wildcard pattern has to match the whole of it, and its `*` matches a `/` too, so `*/home/*` works. A regular expression can match any part of it.
+	- A snapshot's name is `pool/dataset@snapshot` on ZFS, and `<label>/<subvolume path>` on Btrfs.
+	- Its path is under `.zfs/snapshot/` on ZFS, and the snapshot subvolume's path on Btrfs.
 
 - An escape in a wildcard pattern is written as in shcl, with a name between 2 `◉` marks, and the character it names is never a wildcard:
 	- `◉STAR◉` is a real `*`. The other names for a pattern are `◉QUESTION_MARK◉`, `◉LEFT_BRACKET◉`, `◉RIGHT_BRACKET◉`, and `◉BACKSLASH◉`, and `◉U+2A◉` names any character by its code.
@@ -171,52 +205,39 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 
 - Age is counted from the time the file system says the snapshot was made, and never from its name.
 
-- A run of filter options without an `--and` or `--or` between them is a group. Each group starts from the full list.
-
-- `--and` and `--or` go between 2 groups. `--and` keeps the snapshots that both picked, and `--or` keeps the ones that either picked.
-
 - `[` and `]` go around filters, and work the way parentheses do in math:
 	- Each one is its own argument, with a space on both sides.
-	- What's inside starts from the full list, and then counts as one filter option. `--inc A [ --inc B --or --inc C ]` keeps the snapshots that match `A`, and also match `B` or `C`.
+	- What's inside is read as a line of its own, starting empty. `--inc A [ --inc B --inc C ]` keeps the snapshots that match `A`, and also match `B` or `C`.
 	- They can be nested.
 	- `--begin-gr[ou]p` and `--end-gr[ou]p` mean the same as `[` and `]`, and work in any shell. `[` and `]` are for the shells that pass them on as typed. Nushell and xonsh don't.
 
-- `--not` goes before a filter option or a `[`, and negates only that.
-
-- Using both `--and` and `--or` is an error, unless brackets say which goes first. `A --or B --and C` has to be written as `[ A --or B ] --and C` or as `A --or [ B --and C ]`.
-
-- 2 `--inc` options next to each other both have to match.
-
-- `--widen` goes before a filter option or a `[`, and makes it widen the list instead. It puts back every snapshot that the filter matches, whichever option in the group dropped it. The options after it still narrow what it put back:
-	- `--inc '*_tuksnap_hourly' --exc '*_202611*' --widen --inc '*_20261115-*'` keeps the hourly snapshots and drops November. It then puts back everything from November 15, the daily and manual ones too.
-	- `--inc '*_tuksnap_hourly' --and --exc '*_202611*' --widen --inc '*_20261115-*'` puts back only the hourly ones from November 15, since `--and` keeps the second group from reaching past the first. Brackets around the second group do the same.
-	- `--inc '*_tuksnap_hourly' --exc '*_202611*' --widen [ --inc '*_20261115-*' --larger-than 1GB ]` puts back only what's from November 15 and larger than 1 GB.
-	- `--widen` and `--or` differ only in what the options after them work on. `--inc '*_daily' --widen --inc '*_weekly' --older-than 60d` keeps the daily and the weekly snapshots older than 60 days. With `--or` there, `--older-than` is in the second group, so it keeps every daily snapshot, plus the weekly ones older than 60 days.
-	- A `--widen` goes before a `--not`. One that's first in its group is an error, since nothing has been dropped yet.
-	- This is powerful but risky with `delete`, where an `--exc` or an age or size option is what protects a snapshot. `--older-than 60d --widen --inc '*_zfs-auto-snap_*'` deletes every snapshot older than 60 days, plus every zfs-auto-snapshot one, whatever its age. Splitting the filters into groups with `--and` and `--or`, or with brackets, limits what a `--widen` reaches. `--explain` shows the grouping, and the `delete` preview warns about each `--widen`.
-
-- `--explain` prints the filters with a bracket pair around every group, and doesn't do anything else. It puts `-i` or `-ni` in front of each pattern where the case changes, and prints `No filters.` when there aren't any:
+- `--explain` prints each filter on its own line, after what it does to the list, and doesn't do anything else. A bracket's filters are indented under it. It puts `-i` or `-ni` in front of each pattern where the case changes, and prints `No filters.` when there aren't any:
 
 	~~~text
 	tuksnap delete --inc '*_zfs-auto-snap_*' --older-than 60d \
-	    --or --inc-regex '@before-' --larger-than 10GB --exc '*keep*' --explain
+	    --or [ --inc-regex '@before-' --larger-than 10GB --exc '*keep*' ] --explain
 
-	[ --inc '*_zfs-auto-snap_*' --older-than 60d ]
-	--or [ --inc-regex '@before-' --larger-than 10GB --exc '*keep*' ]
+	add     --inc '*_zfs-auto-snap_*'
+	keep    --older-than 60d
+	add     [
+	    add     --inc-regex '@before-'
+	    keep    --larger-than 10GB
+	    remove  --exc '*keep*'
+	]
 	~~~
 
 - `delete` without any filter is an error.
-	- `-i`, `-ni`, a bracket, or `--explain` alone isn't a filter, since it doesn't pick anything. `delete --explain` without a filter is an error too.
+	- `-i`, `-ni`, `--type`, `--match`, a bracket, or `--explain` alone isn't a filter, since it doesn't pick anything. `delete --explain` without a filter is an error too.
 
 ### Manual delete
 
 - Unless `--quiet` is given, `delete` first shows:
 	- The snapshots it'll delete.
-	- The filters with a bracket pair around every group, when `--and`, `--or`, or a bracket was used.
+	- The filters as `--explain` prints them, when there's more than one.
 	- How many there are, and the oldest and the newest.
 	- How much space the delete frees. On ZFS the total comes from ZFS's own dry run, since snapshots that share blocks free more together than their sizes add up to.
 	- A warning for each snapshot that looks out of place.
-	- A warning for each `--widen`, with how many snapshots it put back.
+	- A warning for each `--inc` that comes after an age or size option, with how many snapshots it added. Those snapshots aren't limited by that option.
 
 - It then asks whether to go on. `--yes` skips the question, and `--quiet` doesn't. When there's nobody to ask, and `--yes` wasn't given, it stops without deleting.
 
@@ -481,7 +502,9 @@ A run doesn't save anything for the next one. Each run reads what it needs from 
 
 - Go's `regexp` was chosen over regexp2, which flisty and link-doctor use. It runs in linear time, and `--exc` does what lookaround was needed for.
 
-- `--inc` always narrows, and `--widen` in front of a filter makes it widen. flisty has a separate `--re-include` option for that, which takes only a pattern. `--widen` works on an age, a size, or a bracket too. An earlier draft had one `--inc` do both, by where it sat in its group. That made a long line hard to read back.
+- Filters are read in order, with `--inc` adding and `--exc` removing, as ripgrep's `-g` and `.gitignore` do. That replaced groups, `--widen`, and an `--inc` that always narrowed, on 2026-12-14. The old rules made `--inc A --inc B` pick only what matched both, which few would expect.
+
+- A filter line never starts from everything by itself. flisty can't list everything cheaply, so it needs a starting path or a first `--inc`. tuksnap can, so its line starts from `--inc '*'` when the first filter isn't an `--inc`.
 
 - A prune rule in the config is written with the command line's filter options, rather than in a config syntax of its own. There's one parser to test, and `--explain` works on a rule too.
 
@@ -491,7 +514,11 @@ A run doesn't save anything for the next one. Each run reads what it needs from 
 
 - In version 1, root is rolled back from a rescue system, rather than set up to switch at the next boot. The switch needs the same boot loader work as boot environments, which come in version 2.
 
-- Using both `--and` and `--or` without brackets is an error, rather than `and` going first. Not everyone remembers which one goes first, and a wrong guess here deletes snapshots.
+- Filters are read strictly left to right, rather than `and` going first. find puts `-a` before `-o`, so `find . -name a -o -name b -print` prints only `b`. Every option here has its own way of joining the list, so every line mixes them, and an order to remember would delete the wrong snapshots.
+
+- A Btrfs name needs its file system's label. A subvolume path such as `@home` can be on any Btrfs disk, and subvolume IDs start over on each one.
+
+- `--type all` picks both kinds of file system, rather than an `--xdev` option. In find, du, and rsync, `-xdev` or `-x` means staying on one file system.
 
 - The case flags have GNU grep's names, `-i`, `--ignore-case`, and `--no-ignore-case`. `-ni` is tuksnap's own short form.
 
