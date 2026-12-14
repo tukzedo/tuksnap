@@ -78,9 +78,8 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 		- 20261214: JC OK'd `-n`, an explicit flag for what's under a target, `-o` and `-a`, `--or --not` as the only order, `--no-save-current`, and an error for a size option where the size isn't known. `-r` covering the whole line, and only on `create`, `list`, and `delete`, was my call.
 		- 20261214: JC OK'd the rest as proposed, with 2 changes. `:` is refused only in a new description, and `list` keeps its header unless `--no-headers` is given. JC wants a prune rule written as command line arguments in one string. `-H`, and `--or --inc` being allowed, were my calls.
 		- 20261214: JC OK'd `-H`, `--or --inc`, and a prune rule with targets. No `--widen` or `--narrow`. JC set the start rule: anything that changes data and has no target has to say its start, and `--all` was his idea.
+		- 20261214: flisty's design.md got the same filter rules, now that they're settled.
 	- Decisions: Targets and filters together on one `create` are an error, since an error can be allowed later and a meaning can't be changed. Only the name filters work on `create`, since age and size describe snapshots. (20261214)
-	- Needs more thought:
-		- Whether flisty takes the same rules. JC said yes once they're settled.
 
 - A failed write to stdout or stderr is ignored, so tuksnap --help > /dev/full exits 0
 	- ID: 2026121317563477
