@@ -70,16 +70,17 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 		- Update the help text in `text.go`, README's filter paragraph, and the tests that use the old rules.
 		- Added 20261214, all in design.md: `-n` for `--dry-run`, `-r` and `--recursive` on `create`, `list`, and `delete`, `-o` and `-a` for `--or` and `--and`, `--not --or` as an error, `rollback --no-save-current`, and `--explain` on `create` and `prune`. The size error needs the system, so alpha only parses.
 		- Added later on 20261214, all in design.md: `--match path` for wildcards too, a target read as typed, a Btrfs snapshot named `<label>/<subvolume>@<snapshot>`, no `:` in a new description, `list` with `--names`, `--json`, and `--no-headers`, and `--or --inc` or `--and --inc` after a line that started from everything. The config's prune rule as one string comes with the config, in a later step.
+		- `--all` for `--inc '*'`. `delete` and `create` without a target have to start with an `--inc`, an `--all`, or a bracket that starts with one.
 	- Progress log:
 		- 20261214: JC went back to `--desc`, so `create` takes several targets, as in `create --desc pre-install zf10 zf13 /mnt/bfs/bf7 /`.
 		- 20261214: JC set the filter rework so far. `--widen` goes. `--not` and `--or` stay. `--or --exc` is an error. Filters never start from everything, so the first one is an `--inc`, for flisty too.
 		- 20261214: design.md rewritten with JC's calls. tuksnap starts from `--inc '*'` when the first filter isn't an `--inc`, and the Btrfs label is required, per JC. Dropping Btrfs IDs and `--xdev`, `--match name|path`, and the error for an exact name that picks 2 things were my calls.
 		- 20261214: JC OK'd `-n`, an explicit flag for what's under a target, `-o` and `-a`, `--or --not` as the only order, `--no-save-current`, and an error for a size option where the size isn't known. `-r` covering the whole line, and only on `create`, `list`, and `delete`, was my call.
 		- 20261214: JC OK'd the rest as proposed, with 2 changes. `:` is refused only in a new description, and `list` keeps its header unless `--no-headers` is given. JC wants a prune rule written as command line arguments in one string. `-H`, and `--or --inc` being allowed, were my calls.
+		- 20261214: JC OK'd `-H`, `--or --inc`, and a prune rule with targets. No `--widen` or `--narrow`. JC set the start rule: anything that changes data and has no target has to say its start, and `--all` was his idea.
 	- Decisions: Targets and filters together on one `create` are an error, since an error can be allowed later and a meaning can't be changed. Only the name filters work on `create`, since age and size describe snapshots. (20261214)
 	- Needs more thought:
 		- Whether flisty takes the same rules. JC said yes once they're settled.
-		- With JC on 20261214: whether a prune rule in the config has to start with an `--inc`, and whether `--widen` and `--narrow` become other names for filters.
 
 - A failed write to stdout or stderr is ignored, so tuksnap --help > /dev/full exits 0
 	- ID: 2026121317563477
