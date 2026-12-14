@@ -151,13 +151,17 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 
 - `--type` and `--match` last until they're given again, or to the end of the line, as `-i` does.
 
+- A target is only what it names. `-r` or `--recursive` also takes in what's under every target on the line. It goes with `create`, `list`, and `delete`.
+	- On ZFS that's the dataset's children.
+	- On Btrfs it's the subvolumes inside it. In a flat layout, such as `@` and `@home` side by side, it's also the subvolumes mounted under its mount point, as fstab sets them up.
+
 - An exact name or path that picks more than one thing is an error, which lists what it picked. A pattern can pick any number, of either kind.
 
 ### Common options
 
 - `--dry-run`, `--help`, `--yes`, `--version`, `--quiet`, `--verbose`, `--about`, and `--donate` work on every command.
 
-- An option can start with one dash or two. `-h`, `-y`, and `-v` are short for `--help`, `--yes`, and `--verbose`.
+- An option can start with one dash or two. `-h`, `-y`, and `-v` are short for `--help`, `--yes`, and `--verbose`. `-n` is short for `--dry-run`, as in `zfs destroy -n`.
 
 - An option's value can come after `=`, or as the next argument.
 
@@ -179,6 +183,7 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 	- `--older-than[=]AGE` and `--newer-than[=]AGE` take a number and a unit, such as `36h` or `6mon`. The units are `min`, `h`, `d`, `w`, `mon`, and `y`, and the longer forms like `hours` work too.
 	- `--larger-than[=]SIZE` and `--smaller-than[=]SIZE` take a number and a unit, such as `500MB` or `2GiB`. `MB` is 1000 times 1000 bytes and `MiB` is 1024 times 1024, as in flisty.
 		- A unit can be in any case, and `B` is bytes. A size without a unit is an error.
+		- A size option is an error when a snapshot's size isn't known, as on Btrfs without quotas. The error gives the case for and against turning quotas on. They make sizes known, but they slow every write, and with many snapshots a create or a delete can hang the system.
 
 - The filters are read strictly left to right, and each one works on the list so far. Nothing goes first, the way "and" goes before "or" in find.
 	- The list starts empty, and the first filter is an `--inc`, or a bracket that starts with one. When the first filter is anything else, tuksnap starts as if `--inc '*'` came before it.
@@ -188,6 +193,8 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 	- `--and` before an `--inc` makes it keep only what matches. `--inc 'tank/*' --and --inc '*_hourly'` picks the hourly snapshots in `tank`.
 	- `--or` and `--and` anywhere else are errors. `--or --exc B` would add everything that doesn't match `B`, which `--or [ --inc '*' --exc B ]` says plainly.
 	- `--not` goes before an age option, a size option, or a bracket, and flips what it matches. Before `--inc` or `--exc` it's an error, which names the other option.
+	- With `--or`, the order is `--or --not`. `--not --or` is an error.
+	- `-o` and `-a` are short for `--or` and `--and`, as in find.
 
 - `--inc '*_hourly' --older-than 60d --inc '*_daily'` takes the hourly snapshots and keeps the ones older than 60 days. It then adds every daily snapshot, of any age.
 
@@ -226,6 +233,8 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 	]
 	~~~
 
+- `--explain` works on `list`, `delete`, and `create`. `prune --explain` prints each of the config's prune rules the same way.
+
 - `delete` without any filter is an error.
 	- `-i`, `-ni`, `--type`, `--match`, a bracket, or `--explain` alone isn't a filter, since it doesn't pick anything. `delete --explain` without a filter is an error too.
 
@@ -253,6 +262,7 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 - `rollback` makes an older snapshot the live state, on ZFS and Btrfs, in one command.
 
 - By default it doesn't throw the current state away. It first keeps it as a read-only snapshot or a clone, and then makes the named snapshot the live state. The config can turn that off.
+	- `--no-save-current` turns it off for one run.
 
 - The kept state survives the rollback, and so do the snapshots between the 2. A rollback can then be undone with another `rollback`.
 
@@ -516,6 +526,10 @@ A run doesn't save anything for the next one. Each run reads what it needs from 
 
 - Filters are read strictly left to right, rather than `and` going first. find puts `-a` before `-o`, so `find . -name a -o -name b -print` prints only `b`. Every option here has its own way of joining the list, so every line mixes them, and an order to remember would delete the wrong snapshots.
 
+- A target doesn't take in what's under it unless `-r` is given, as with `zfs` and the config's `recursive`. A `delete` that reaches child datasets has to be asked for.
+
+- A size option on a snapshot of unknown size is an error, rather than a quiet miss. With `--not`, a quiet miss would pick every snapshot whose size isn't known.
+
 - A Btrfs name needs its file system's label. A subvolume path such as `@home` can be on any Btrfs disk, and subvolume IDs start over on each one.
 
 - `--type all` picks both kinds of file system, rather than an `--xdev` option. In find, du, and rsync, `-xdev` or `-x` means staying on one file system.
@@ -581,7 +595,7 @@ A run doesn't save anything for the next one. Each run reads what it needs from 
 
 - Should a manual command run itself again under `sudo`, as the old scripts do, or stop and say that it needs root?
 
-- Sizes on Btrfs without quotas aren't settled. `btrfs filesystem du` can work them out, but it's slow on a big subvolume.
+- What the delete preview says about freed space on Btrfs without quotas isn't settled. `btrfs filesystem du` can work it out, but it's slow on a big subvolume. A size option there is an error, as `Filters` says.
 
 - How `rollback` keeps the current state on ZFS isn't worked out. A plain `zfs rollback` destroys every snapshot newer than the one named, the one it just took included, and a clone of one of those stops it. Renaming the dataset aside and cloning the old snapshot back under its name keeps everything, but it changes which dataset the snapshots belong to, and mount points and child datasets need care.
 
