@@ -503,21 +503,26 @@ A run doesn't save anything for the next one. Each run reads what it needs from 
 
 ## Plan
 
-1. The filters, `--explain`, and `list` on ZFS.
+1. Version 1.0.0-alpha.1. The code builds, and takes every command and option in this design:
+	- It checks the arguments against each other, and nothing else. It doesn't look at the system, run `zfs` or `btrfs`, or read a config file.
+	- `--help`, `--version`, `--about`, `--donate`, and `--explain` do their whole job, since none of them needs the system.
+	- A command whose arguments pass says it isn't done yet, and exits 0. A bad argument prints an error and exits with a code other than 0.
 
-2. `create` and `delete` on ZFS, with the preview.
+2. The filters, `--explain`, and `list` on ZFS.
 
-3. The retention plan, `auto`, `prune`, and the cron entry.
+3. `create` and `delete` on ZFS, with the preview.
 
-4. Btrfs, with the bsnaps layout.
+4. The retention plan, `auto`, `prune`, and the cron entry.
 
-5. `rollback` on ZFS and Btrfs.
+5. Btrfs, with the bsnaps layout.
 
-6. Version 1.0.0-rc.1, on Linux and Intel.
+6. `rollback` on ZFS and Btrfs.
 
-7. After that come macOS, FreeBSD, and illumos, each on x86_64 and ARM64. Then comes Snapper's layout.
+7. Version 1.0.0-rc.1, on Linux and Intel.
 
-8. Version 2, with boot environments.
+8. After that come macOS, FreeBSD, and illumos, each on x86_64 and ARM64. Then comes Snapper's layout.
+
+9. Version 2, with boot environments.
 
 ## Needs more thought
 
