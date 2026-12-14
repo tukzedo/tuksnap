@@ -191,6 +191,8 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 - The filters are read strictly left to right, and each one works on the list so far. Nothing goes first, the way "and" goes before "or" in find.
 	- The list starts empty, and the first filter is an `--inc`, or a bracket that starts with one. When the first filter is anything else, tuksnap starts as if `--inc '*'` came before it.
 		- On a line that started that way, a later `--inc` has to say which it means. `--or --inc` adds, and `--and --inc` keeps only what matches. A bare one is an error, since `--exc '*keep*' --inc '*_hourly'` would pick nearly everything.
+		- `--all` means the same as `--inc '*'`, and doesn't need quotes.
+		- A command that changes something has to say where it starts. `delete`, `create`, and a prune rule in the config need a target, or a first filter that's an `--inc`, an `--all`, or a bracket that starts with one. Only `list` starts from everything without being told.
 	- `--inc` adds what matches, and `--exc` removes what matches.
 	- An age option, a size option, or a bracket keeps only what matches.
 	- `--or` before an age option, a size option, or a bracket makes it add what matches instead.
@@ -418,7 +420,7 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 
 - A prune rule's `filter` is one string, written as it would be typed after `tuksnap delete`. It can have targets, `-r`, `--type`, and filters, so a line that was tried with `delete --dry-run` can be pasted in.
 	- It's split at spaces. Single or double quotes keep a piece with spaces together, and nothing else is special.
-	- It follows `delete`'s rules. It needs a filter, and without a target it looks at every snapshot on the system.
+	- It follows `delete`'s rules. It needs a filter, and without a target it has to start with an `--inc` or `--all`, which then looks at every snapshot on the system.
 	- Any other option in it, such as `--yes`, is an error.
 
 ### Other snapshot tools
@@ -534,7 +536,9 @@ A run doesn't save anything for the next one. Each run reads what it needs from 
 
 - Filters are read in order, with `--inc` adding and `--exc` removing, as ripgrep's `-g` and `.gitignore` do. That replaced groups, `--widen`, and an `--inc` that always narrowed, on 2026-12-14. The old rules made `--inc A --inc B` pick only what matched both, which few would expect.
 
-- A filter line never starts from everything by itself. flisty can't list everything cheaply, so it needs a starting path or a first `--inc`. tuksnap can, so its line starts from `--inc '*'` when the first filter isn't an `--inc`.
+- A filter line never starts from everything by itself. flisty can't list everything cheaply, so it needs a starting path or a first `--inc`. tuksnap can, so its line starts from `--inc '*'` when the first filter isn't an `--inc`. That's only for `list`, and for a line with a target. A line that changes something and has no target has to say its start, so a `delete` or a prune rule under cron never takes everything by accident.
+
+- `--all` was added for `--inc '*'`, since a start now has to be typed often. A `*` without quotes is filled in by the shell with file names, and `--all` can't be.
 
 - A prune rule in the config is written with the command line's filter options, rather than in a config syntax of its own. There's one parser to test, and `--explain` works on a rule too. It's one string rather than a list, so a line that was tried on the command line can be pasted in.
 
