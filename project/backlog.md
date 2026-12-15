@@ -229,7 +229,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Note: 20261214, changed asserts. dgmmf `TestBtrfsTargets` had `/mnt/my disk/@media/` and dgmjz `TestResolveTargets` had `/tank/home/` as paths that pick nothing. Both now use a path with no mount, `/mnt/my disk/@nope/` and `/tank/nope/`, with the same error text.
 	- Verified: 20261214, dgmrr fails on a2-2's `pick.go` for all 10 of its paths that should pick, and passes with the fix. `cicd/cicd.bash --backlog-run-quick`, golangci-lint in its lint step, and the test ID check passed.
 	- Branch: a2-2-2026121420073337
-	- Commit: 561bfda
+	- Commit: d981a58
 	- Test case: dgmrr `TestPathTargetCleaned`, plus dgmmf and dgmjz with changed asserts.
 	- Verified: 20261214, on verify, dgmrr fails on a2-2's `pick.go` with 10 lines of output and passes on 561bfda. dgmmf and dgmjz pass. No other code compares a typed path, since create and list both go through `matchTarget`. The quick gate, golangci-lint, and the test ID check passed.
 	- Note: 20261214, verify passed, with nothing filed.
@@ -265,7 +265,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Verified: 20261214, dgmmy fails on f74f045 and passes on 60f2a24. It fails on its `-r /` case with the top level check taken out of `-r`'s loop in `resolveTargets`. `cicd/cicd.bash --backlog-run-quick`, golangci-lint, the test ID check, and the markdown checks on design.md passed.
 	- Swept: setUnder, `-r`'s loop, and the output in resolveTargets. The snapshot `-r` loop never meets a top level as a source. matchTarget reads the top level by name and path as any subvolume. createDatasets reads only ZFS. The help's TARGET line and `Targets` in design.md were the only text on Btrfs names. README doesn't describe targets.
 	- Branch: a2-1-2026121417542546
-	- Commit: 60f2a24
+	- Commit: 0f3388e
 	- Test case: dgmmy `TestBtrfsTopLevel` and dgmn7 `TestTopLevelAndHiddenEdges`, plus dgmkz with its changed assert.
 	- Verified: 20261214, on verify, dgmn7 passes, and fails on f74f045. It adds a bind of the top level, a root file system mounted at its top level, where `-r /` takes in all of it, a label that's also a ZFS pool's name, and 2 file systems without labels that share `@data`, where `-r` on one top level keeps to its own. An empty target was already refused. The quick gate, golangci-lint, and the test ID check passed.
 	- Verified: 20261214, on vmDebARM64, with a labeled file system's top level mounted. `list` on the mount point and on the label each exit 0 with no snapshots. `-r` on each lists all 7 snapshots on it, the top level's own and one whose source was deleted included. The top level's snapshot has a `null` source in `list --json`, where `btrfs subvolume list -a -s -u -q` gives it a parent uuid that no listed subvolume has.
@@ -347,7 +347,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Verified: 20261214, on verify, dgmjr to dgmjx and the changed asserts pass, and the quick gate passed on bcad0e4. A build of 09d6782 run read-only on this box listed the same 3148 snapshots that zfs list -t snapshot gives, with each size, hold, and clone matching zfs list -p, and the same counts for -r zf13/secure_common, a path target, and a snapshot target with -r.
 	- Swept: every `run(` call in the tests that compared a `list` line with `notYetText`, by grep for `notYetText`. `cron_test.go` uses it only for `install` and `uninstall`.
 	- Branch: a2-1-2026121415292985
-	- Commit: df1f133, e2254d4
+	- Commit: 0f3388e
 	- Test case: dgmjr `TestListZFS`, dgmjs `TestListFormats`, dgmjt `TestListDryRun`, dgmjv `TestStandinRefusesWrites`, dgmjw `TestListWarnings`, dgmjx `TestSizeAndCommandText`, plus dgk64, dgk65, dgk66, dgk6a, dgk74, dgmhd, and dgk5x.
 	- Acceptance signoff: Self-closed: every point of the plan for this part passed a check here. The formats and the warning are each cheap to change, and have a `Check:` entry.
 	- Note: e2254d4 fixes findings F8, a negated condition in `checkDesc`.
@@ -382,7 +382,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 		- Verified: 20261214, on 6223ade, dgmk5 passes, where it failed on 6c5c8f1. `cicd/cicd.bash --backlog-run-quick` and golangci-lint passed.
 		- Swept: `applySteps` is the only place a bracket's steps run, called from `pick` and from itself. `kindsNeeded` and `explainText` walk brackets but test no snapshot.
 	- Branch: a2-1-2026121415292985
-	- Commit: 09d6782, 6223ade
+	- Commit: 0f3388e
 	- Test case: dgmjy `TestPickSteps`, dgmjz `TestResolveTargets`, dgmk0 `TestListTargetsAndFilters`, dgmk1 `TestSizeBytesExact`, dgmk5 `TestPickBracketSizeScope`, plus dgk74, dgk6a, and dgk5x.
 	- Acceptance signoff: Self-closed: the fix does what plan point 5 says, and dgmk5 pins it. The rest passed its verify.
 	- Closed: 20261214-171343
@@ -412,7 +412,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Verified: 20261214, on vmDebARM64, on 2 labeled file systems with a flat layout, bsnaps as its own subvolume, a subvolume named `@ti~lde`, a nested subvolume, a snapshot outside bsnaps, a top level snapshot, and one whose source was deleted. `list`, `list --json`, and `list --names` named all 8 snapshots as dgmkz expects, against `btrfs subvolume list -a -s -u -q`. `@ti~lde`'s took its recorded source, the nested one is `tsA/@data/nested@...` from its `@data~nested` folder, the deleted source's came from its folder, and the 2 outside bsnaps by their own paths. `list -n` printed the reads for both file systems.
 	- Note: 20261214, verify passed, and filed 2026121417462557 for a legacy dataset's path when mountinfo doesn't show it (findings F20, P2), and 2026121417462568 for design.md's delete warning on a mounted snapshot (F21, P3).
 	- Branch: a2-1-2026121416544083
-	- Commit: bf22cd4, b40ce21
+	- Commit: 0f3388e
 	- Test case: dgmkz `TestListBtrfs`, dgmm0 `TestListBtrfsCommands`, dgmm1 `TestListBtrfsWarnings`, dgmm2 `TestParseBtrfsLines`, dgmm8 `TestListBtrfsNoTimeAndMounted`.
 	- Test environment: vmDebARM64, Debian 13 arm64, kernel 6.12.117, btrfs-progs 6.14 and 7.3, scratch loop-file Btrfs as root, built from 3aa94ef.
 	- Acceptance signoff: Self-closed: the root run on a VM passed.
@@ -432,7 +432,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Note: Plan in design_2026121415292985.md, child 4. Findings F22 was filed as 2026121417542546, for a path at a Btrfs top-level mount.
 	- Note: 20261214, the Needs row's `list -n` is the dry run, which prints only the commands, so picks were checked with plain `list` and `--names`.
 	- Branch: a2-1-2026121416544194
-	- Commit: 1fe8375
+	- Commit: 0f3388e
 	- Test case: dgmmf `TestBtrfsTargets`, dgmmn `TestBtrfsTargetEdges`, plus dgmkz, dgmjz, and dgmk0, which still pass.
 	- Decisions:
 		- A path target picks what the mounts show at that path: the longest mount point holding it, and the last of 2 on the same point. So a subvolume another mount hides isn't picked there, and a bind mount of the file system picks it too. If that's wrong, it's `seenAt` in `btrfs.go`.
@@ -477,7 +477,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Verified: 20261214, `cicd/cicd.bash --backlog-run-quick`, golangci-lint, and the markdown checks on design.md passed. Each of these turned a test red when taken out: the `-r` and duplicate drops, the length check and its `-r` child, the snapshot-target error, the `--type btrfs` error, the before-2000 check, the offset's sign, the `--dry-run` gate, and the call from `runOn`. A build run read-only on this box printed the command for `zf10`, `-r zf10 zf13/secure_common /mnt/zfs/zf10`, and the errors for a missing name and `/`, and `zfs list` showed no new snapshot after.
 	- Swept: `resolveTargets` and `createDatasets` both read a target through `matchTarget`, so list and create pick the same way. `runOn` sends only `create` to `runCreate`, and `p.dryRun` is read only there and for `list`, `install`, and `uninstall`.
 	- Branch: a2-1-2026121415293015
-	- Commit: f391337, 3b471fd, de37e1b
+	- Commit: 0f3388e
 	- Test case: dgmkd `TestSnapshotName`, dgmke `TestCreateDryRun`, dgmkf `TestCreateNotBuilt`, dgmkg `TestCreateNameLimits`, dgmkk `TestCreateOneCallPerPool`, plus dgmj8.
 	- Note: 20261214, verify failed on findings row F19 (P1). ZFS takes one `zfs snapshot` only when every name is in the same pool, and refuses the rest with EXDEV, which `zfs` reports as "multiple snapshots of same fs not allowed". So `create -n zf10 zf13` prints a command that would fail, and so did the run on this box with `zf10` and `zf13/secure_common`. The first Decision and the `--dry-run` line in design.md's `Common options` say the same. dgmkk fails on 62f685d. A trial change that makes one `zfs snapshot` per pool, in the order the pools first appear, made it pass with the rest of the suite.
 		- Verified: 20261214, the name matches every example in `Snapshot names`, and a live one. golangci-lint reports nothing, and the gate fails only on dgmkk.
@@ -520,7 +520,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Note: Split into 2 children. The filters are in 2026121416042600, which is done after one retry. create, the start rule, and the other new options are in 2026121416042611, which is done.
 	- Note: The progress log line saying the Btrfs label is required is stale. dfd4911 made it optional where the path alone picks one subvolume.
 	- Branch: a2-1-2026121408385232
-	- Commit: 6665e89, d437d5c, d58770d
+	- Commit: 0f3388e
 	- Test case: In the children, dgmh8, dgmhd and dgmhk with the tests they name.
 	- Acceptance signoff: Self-closed: both children are done.
 	- Closed: 20261214-162259
@@ -553,7 +553,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 		- dgk7e sorts the options by its own list of the ones that pick snapshots. It went by whether an option takes a value.
 		- dgk6a reads `p.steps` in place of `p.tree`. dgk5y has `--all` in place of `--widen`.
 	- Branch: a2-1-2026121408385232
-	- Commit: 6665e89, d58770d
+	- Commit: 0f3388e
 	- Test case: dgmh8 `TestFilterActions`, dgk6h `TestFilterGrouping`, dgk6j `TestExplain`, dgk6p `TestExplainRoundTrip`, dgmhk `TestMatchPathCoversRegex`, plus dgk65, dgk69, dgk6a, dgk74, dgk7e, and dgk5y.
 	- Verified: 20261214, `cicd/cicd.bash --backlog-run-quick` and staticcheck passed. The new and changed tests failed with each of these taken out: the bare `--inc` check after a start from everything, `--and --inc` keeping, `--or` making an age add, the `--not --or` check, the `--or --exc` check, the bracket start check, `--type` and `--match` in `--explain`, the start's own modes, and `--type` counted as picking.
 	- Swept: `filterExpr`, `filterItem`, `p.tree`, and `--widen` are gone from the code, help, and README. design.md keeps one history line. `buildFilters` is called only from `parseArgs`, and `explainText` only from `run` and the tests.
@@ -596,7 +596,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 		- dgk7e's passing lines got the target `tank`, and `-r` joined the options that don't pick.
 		- dgk64, dgk65, dgk69, and dgk74 compare targets as `target{name, fsType}`. dgk6p runs its lines on `delete tank`.
 	- Branch: a2-1-2026121408385232
-	- Commit: d437d5c
+	- Commit: 0f3388e
 	- Test case: dgmhd `TestCreateAndStart`, plus dgk64, dgk66, dgk68, dgk69, dgk74, dgk75, dgk7e, and dgk6p.
 	- Verified: 20261214, `cicd/cicd.bash --backlog-run-quick` and staticcheck passed, and markdownlint and the markdown check on README.md and design.md. dgmhd, dgk74, or dgk75 failed with each of these taken out: the start rule, the targets-and-filters check, modes left out of that check, the `-r` check, the `--names` and `--json` check, `--type` kept on targets, `prune --explain` left out, and the `:` refusal.
 	- Swept: every read of `p.targets` in `args.go` uses `.name`. dgk68 and dgk69 walk the option table, so every spelling has a scope that parses and a line in the help.
@@ -771,7 +771,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Verified: 20261214, dgmnv fails on 86248d3's `pick.go` for 11 of its 16 lines and the stand-in run of the report's line, and passes on 301013b. It fails with the bracket's unknown taken out, with a path pattern reading a pathless snapshot as a plain no-match, and with any later step clearing the unknown. dgmjy and dgmk5 pass unchanged. `cicd/cicd.bash --backlog-run-quick`, golangci-lint, the test ID check, and the markdown checks on design.md passed.
 	- Swept: `matches` is the only place a pattern reads a snapshot's path, and `applySteps` the only caller, from `pick` and from itself. `matchTarget` reads a path target, which picks a snapshot only where it's seen, so it never picks one without a path. `--explain` doesn't test snapshots.
 	- Branch: a2-1-2026121418293138
-	- Commit: 301013b
+	- Commit: 0f3388e
 	- Verified: 20261214, on verify, dgmp2 passes. It runs 20000 random lines over one snapshot without a path and copies of it at 3 paths, and checks that a line picks the one without a path only when it picks every copy, so a line never picks it where a path would have held it back. It fails on a2-1's `pick.go`, such as for `--match name --exc /x/*`. The quick gate, golangci-lint and the test ID check passed.
 	- Note: 20261214, verify passed. The rule fits `Filters` in design.md, which has the line on it, and only ever picks fewer than the old one did, so a later delete never takes more. The cost in the Decisions row stands.
 	- Test case: dgmnv `TestPathlessSnapshotLeftOut`, dgmp2 `TestPathlessPickedOnlyIfEverywhere`, plus dgmjy and dgmk5, which still pass.
@@ -802,7 +802,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Verified: 20261214, dgmnq fails on a2-1's `pick.go` and passes on 86248d3. dgmnt passes, and fails with the paths taken out of `foundNames`. `cicd/cicd.bash --backlog-run-quick`, golangci-lint, and the test ID check passed.
 	- Swept: Every map in the code that isn't a test. `pickedSets` and `byKey` hold dataset names, which are unique per file system. `createDatasets` reads only ZFS names. `pick` and the `-r` loop work by place.
 	- Branch: a2-1-2026121418293138
-	- Commit: 86248d3
+	- Commit: 0f3388e
 	- Verified: 20261214, on verify, dgmp1 passes. A path target to the bsnaps `@home@x` picks only it, and `-r` on `@@x`'s path takes in only the bsnaps `@home@x`. It fails on a2-1's `pick.go`, which took in the outside one for both. The quick gate, golangci-lint and the test ID check passed.
 	- Note: 20261214, verify passed, and filed 2026121418425717 for the error listing 2 same-name snapshots without a path as the same name twice (findings F29, P3).
 	- Test case: dgmnq `TestOutsideSnapshotNameClash`, dgmnt `TestSnapshotNameClashTarget`, dgmp1 `TestSnapshotNameClashPathTarget`, plus dgmnb, dgmjz and dgmmf, which still pass.
@@ -837,7 +837,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Verified: 20261214, on vmDebARM64, with `@home` mounted and a snapshot inside it at `.snapshots/1/snapshot`. `list` on that path picked it. With a tmpfs mounted over `@home`'s mount point, the same path said nothing is named there, and `list --json` gave the snapshot a `null` path. The box has no ZFS, so that half rests on dgmnc and dgmnp.
 	- Note: 20261214, verify passed. The null path for an unmounted dataset fits `Targets` in design.md, since a path picks a dataset only where it's mounted, and `.zfs/snapshot` isn't there without the mount. It matches a Btrfs subvolume with no mount, which had no path before. Filed 2026121418294606 for an `--exc` path pattern that no longer leaves out an unmounted dataset's snapshots (findings F28, P2).
 	- Branch: a2-1-2026121418095573
-	- Commit: a54a5d6
+	- Commit: 0f3388e
 	- Test case: dgmnc `TestSnapshotPathSeen` and dgmnp `TestSnapshotPathEdges`, plus dgmmn, dgmmx and dgmn7, which still pass.
 	- Test environment: vmDebARM64, Debian 13 arm64, kernel 6.12.117, btrfs-progs 6.14 and 7.3, scratch loop-file Btrfs as root, built from 3aa94ef.
 	- Acceptance signoff: Self-closed: the root run on a VM passed.
@@ -864,7 +864,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Swept: `resolveTargets` is the only place that splits a Btrfs name at `@`. The `@` joins in `create.go` are ZFS only.
 	- Note: 20261214, verify passed, with dgmnb and the quick gate. `-r` still takes in an outside snapshot whose name is the same as a bsnaps one it takes in, since the picks are kept by name. Filed as 2026121418293138 (findings F27, P2), with its test on wip/a2-1-2026121418095573.
 	- Branch: a2-1-2026121418095573
-	- Commit: d2d66c3
+	- Commit: 0f3388e
 	- Test case: dgmnb `TestOutsideSnapshotRecurse`, plus dgmmn and dgmmf, which still pass.
 	- Acceptance signoff: Self-closed: `Targets` in design.md already says one outside bsnaps is only itself, and dgmnb pins it.
 	- Closed: 20261214-182401
@@ -896,7 +896,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Verified: 20261214, dgmmx fails on 7f9dc89, the a2-1 tip, for the hidden /srv/a/b, the mount over /, both ZFS cases, and the topMount table. It passes on f74f045. `cicd/cicd.bash --backlog-run-quick`, golangci-lint, the test ID check, and the markdown checks on design.md passed.
 	- Swept: topMount's only caller is seenAt. The ZFS check was the one in matchTarget, whose callers are resolveTargets and createDatasets, and runCreate now reads the mounts too. listZFS's callers, runList and runCreate, both pass them. bsnapsFolders and btrfsPath still take the longest mount of one file system, since they find where a snapshot is rather than what a path picks. A snapshot's own path isn't checked for what hides it, filed as 2026121418095573 (findings F26).
 	- Branch: a2-1-2026121417542546
-	- Commit: f74f045
+	- Commit: 0f3388e
 	- Test case: dgmmx `TestPathSeenThrough` and dgmn7 `TestTopLevelAndHiddenEdges`, plus dgmmf, dgmmn, and dgmjz, which still pass.
 	- Verified: 20261214, on verify, dgmn7 passes. Its hidden cases, a tmpfs stacked on /home's mount and a ZFS dataset hidden at /tank but seen through a bind, fail on 7f9dc89 and pass on f74f045. With this box's own mountinfo, topMount gave the mount the kernel reports for each of the 113 mount points it could open, and the 31 ZFS datasets kept every path zfs list gives, with only their read-only bind copies added. The quick gate, golangci-lint, and the test ID check passed.
 	- Verified: 20261214, on vmDebARM64, with `@data` mounted at `srv/a/b` under a scratch folder. `list` on it picked `@data`'s snapshot. With a tmpfs then mounted at `srv/a`, it said nothing is named there, with and without the folder made again in the tmpfs. mountinfo gave both mounts the same parent ID, as dgmmx's lines have them. The box has no ZFS, so that half rests on dgmmx and dgmn7.
@@ -929,7 +929,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Swept: `zfsPaths` without mounts takes only a mount point that starts with `/`, so `legacy` never makes a path there. The snapshot paths in `parseZFSList` and `legacyMounts` now both go through `snapshotPaths`.
 	- Verified: 20261214, on verify, dgmm9 fails on a2-1's `zfs.go` and passes on a54a5d6. dgmnp adds an unmounted dataset and a volume with no mountinfo, which get no path. The quick gate and golangci-lint passed.
 	- Branch: a2-1-2026121418095573
-	- Commit: 25d7943, a54a5d6
+	- Commit: 0f3388e
 	- Test case: dgmm9 `TestLegacyMountUnknown`
 	- Acceptance signoff: Self-closed: the item gave the expected result, and dgmm9 pins it.
 	- Closed: 20261214-182347
@@ -961,6 +961,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Verified: 20261214, on verify, the fix taken out made the 3 dgk6j cases fail, and they pass with it. The quick gate and staticcheck passed.
 	- Acceptance signoff: Self-closed: matches the expected behavior, as create tank --explain already did, and pinned by a test that failed before the fix.
 	- Closed: 20261214-163052
+	- Commit: 0f3388e
 
 - A quota rescan that ends between qgroup show and rescan -s passes partial counts as Btrfs sizes
 	- ID: 2026121419014208
@@ -983,7 +984,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Verified: 20261214, `cicd/cicd.bash --backlog-run-quick`, golangci-lint, the test ID check, and the markdown check on design.md passed. With the second `rescan -s` taken out, dgmq8, dgmp8 and dgmp9 failed.
 	- Swept: `btrfsSizeCommands` has 2 callers, `btrfsSizes` and `listCommands` in `listout.go`. `noRescan` is called only from `rescanDone`, for both checks. design.md's `Output` was the only text on the order.
 	- Branch: a2-1-2026121419014208
-	- Commit: 3f48885
+	- Commit: 0f3388e
 	- Verified: 20261214, on verify, dgmq8 fails with 33efa9c's `btrfs.go` and passes on 3f48885 and on the branch. With the first `rescan -s` taken out, dgmp8, dgmp9, dgmpf and dgmq8 fail, and with the second, dgmp8, dgmp9 and dgmq8. The quick gate, golangci-lint and the test ID check passed.
 	- Verified: 20261214, on vmDebARM64, with full quotas up to date on a file system with 30000 small files. In 8 tries, 4 with each btrfs-progs, `btrfs quota rescan` was started and `list --json` gave the snapshot a `null` size, with `rescan -s` saying running before and after it. `list` asked `rescan -s` and skipped `qgroup show`. Once the rescan ended, the size was back.
 	- Note: 20261214, verify passed. The item stays for the root run on a VM.
@@ -1019,7 +1020,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Swept: `grep -rn 'Fprint\|Write(' source --include=*.go` finds writes only in `run`. golangci-lint's errcheck reports none left.
 	- Verified: 20261214, the quick gate and `go test ./...` passed. dgmhs failed before the fix on `--help` to /dev/full, and passes after. A built binary exits 1 with `--help > /dev/full` and 2 with `--bogus 2> /dev/full`.
 	- Branch: a2-1-2026121317563477
-	- Commit: 399b1fa
+	- Commit: 0f3388e
 	- Test case: dgmhs `TestWriteErrors`. It failed before the fix and passes after.
 	- Acceptance signoff: Self-closed: matches the expected behavior, and pinned by a test that failed before the fix.
 	- Closed: 20261214-162559
@@ -1052,6 +1053,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Verified: 20261214, on verify, dgk6g and dgmhz failed with the limit taken out and pass with it. A 131,000-digit age is refused in 0.02 seconds. The quick gate and staticcheck passed.
 	- Acceptance signoff: Self-closed: matches the expected behavior, and pinned by tests that failed without the fix. The limit and the month length are cheap to change.
 	- Closed: 20261214-163228
+	- Commit: 0f3388e
 
 - An empty first argument is skipped, and the next one becomes the command
 	- ID: 2026121317142073
@@ -1127,7 +1129,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Verified: 20261214, on verify, dgmpp fails on a2-1's system.go and passes on dbc8b3f.
 	- Swept: look is the only place a command is found. output, listCommands and btrfs.go call it. TestMain's system has no folders.
 	- Branch: a2-1-2026121417103858
-	- Commit: dbc8b3f
+	- Commit: 0f3388e
 	- Test case: dgmpp TestLookSkipsRelativeDirs
 	- Acceptance signoff: Self-closed: matches the expected behavior, and dgmpp failed before the fix.
 	- Closed: 20261214-191055
@@ -1155,7 +1157,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Verified: 20261214, with a stand-in v1 on PATH, the old lint.bash failed with only the unknown flag error, and the new one fails naming the path, 1.64.8, 2.12.2 and the install line. With the real v2.12.2, lint passed with 0 issues. `cicd/cicd.bash --backlog-run-quick` passed.
 	- Swept: golangci-lint is run only in `lint.bash`. `cicd.bash` finds it for the drift warning only.
 	- Branch: a2-1-2026121419384600
-	- Commit: e796dd2
+	- Commit: 0f3388e
 	- Test case: None in the Go suite, since it's a lint step. The stand-in v1 failed the old script and the new one named the versions.
 	- Acceptance signoff: Self-closed: the message was watched to fail on a stand-in v1, and it's one block to change.
 	- Closed: 20261214-194500
@@ -1180,7 +1182,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Verified: 20261214, `cicd/cicd.bash --backlog-run-quick`, golangci-lint, the test ID check, and the markdown check on design.md passed. Each of these turned dgmq9 red when taken out: the sysfs fallback, a missing `mode` file read as full quotas, following the source's link, refusing 2 matching folders, the `inconsistent` check, refusing a relative source, and refusing a name of `/` or `..`. On this box, read only and without root, `/` from its `/dev/mapper` link and bf7 from `/dev/sdh1` each matched their own folder in `/sys/fs/btrfs`, and read as quotas off, which they are.
 	- Swept: `fullQuotas` and the sysfs read are called only from `btrfsSizes`. Every `system` built in the code and tests: `realSystem` points at `/sys/fs/btrfs`, the empty test system has none, and the stand-in points at its own temp folder, so no test reads the real `/sys`. design.md's `Output` was the only text on an old btrfs-progs. The help and README don't mention quotas.
 	- Branch: a2-1-2026121419014208
-	- Commit: 0251351, dbc200a
+	- Commit: 0f3388e
 	- Verified: 20261214, on verify, dgmq9 and the new dgmqj pass, and dgmq9 fails with the sysfs fallback taken out. dgmqj fails with a `mode` other than `qgroup` read as full quotas, with an `inconsistent` other than `1` read as up to date, and without following the source's link. It also pins a source link with an escaped space, and the warning when `rescan -s` fails without root after sysfs says full quotas. Read only on this box, `btrfsSysfsDir` matched `/` and bf7 to their own folders. The quick gate, golangci-lint and the test ID check passed.
 	- Verified: 20261214, on vmDebARM64 with Debian 13's btrfs-progs 6.14, where `btrfs quota status` fails with "unknown token". With full quotas on and the rescan done, `list --json` gave the snapshot 4210688, the exclusive bytes `qgroup show --raw` gives it, rather than its source's 6307840. With simple quotas on kernel 6.12, its size was `null`, and `qgroup show` didn't run.
 	- Note: 20261214, verify passed. A `/dev/mapper` name that's a device node rather than a link, as without udev, matches no folder, which the decision on `btrfsSysfsDir` already covers. The `qgroups` sysfs files came in kernel 6.1, so Debian 12 has them. The item stays for the root run on a VM.
@@ -1215,7 +1217,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Verified: 20261214, on vmDebARM64 with btrfs-progs 7.3, whose `quota status` said full accounting. `list --json` gave the snapshot 4210688, the exclusive bytes `qgroup show --raw` gives it, rather than its source's 6307840, and `list` showed 4.02 MiB. While a `btrfs quota rescan` ran on up to date quotas, its size was `null` in 4 of 4 tries. With simple quotas, sizes were `null` and `qgroup show` didn't run.
 	- Swept: `btrfsSnapshots` has one caller, `listBtrfs`, and `listCommands` is the only dry run list. The size readers, `formatSize`, `--json` and the size steps in `pick.go`, already handle known sizes from ZFS. The help and README don't mention quotas. design.md's 3 places on Btrfs sizes were updated, and the delete preview line under `Needs more thought` still holds.
 	- Branch: a2-1-2026121416544305
-	- Commit: 43550cf, 902060f
+	- Commit: 0f3388e
 	- Test case: dgmp8 `TestBtrfsQuotaSizes`, dgmp9 `TestBtrfsQuotaWarnings`, dgmpa `TestParseQuotas`, dgmpf `TestBtrfsQuotaRescanRunning`, plus dgmkz, dgmm0, dgmm1 and dgmjv, which still pass.
 	- Note: 20261214, verify failed on findings row F31 (P1). `btrfs quota rescan` on quotas that are up to date zeroes every count and leaves the kernel's inconsistent flag clear, so `quota status` still says `Inconsistent: no` while it runs, and `list` prints the partial counts as sizes. A `--smaller-than` then picks snapshots by them. The kernel sets that flag only when quotas are turned on or go wrong, and clears it when a rescan ends. `qgroup show` warns "rescan is running" on stderr, and `quota rescan -s` says so too. dgmpf `TestBtrfsQuotaRescanRunning` fails on 581652d. A trial change that skipped `qgroup show` when `quota rescan -s` said running made it pass. The `qgroup show --raw` and `quota status` fixtures match btrfs-progs' print code.
 	- Actual fix: 20261214, `btrfsSizes` asks `btrfs quota rescan -s` after `qgroup show`, and leaves sizes unknown unless no rescan is running. The first try took `quota status`'s `Inconsistent` flag as the only sign that counts were stale, and the kernel leaves it clear during a rescan of quotas that were up to date. Findings F31 fixed.
@@ -1251,7 +1253,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Verified: 20261214, `cicd/cicd.bash --backlog-run-quick` passed, with golangci-lint reporting 0 issues. A planted `os.Remove` with its error dropped failed lint with errcheck. With golangci-lint off PATH and out of every Go bin folder, lint failed with the install line. With it off PATH but in `~/.go/bin`, lint found it and passed.
 	- Swept: `fGoToolPath` callers are `fStageLint` in `cicd.bash`, which sources `config.bash`, and now `lint.bash`. No test script copies either. `lint-report.bash` already picks up a `.go:N:N:` finding line.
 	- Branch: a2-1-2026121408385724
-	- Commit: 581dd84
+	- Commit: 0f3388e
 	- Test case: None in the Go suite, since it's a lint step. The planted errcheck finding and the missing tool were each run against `lint.bash` and failed it.
 	- Acceptance signoff: Self-closed: the step was watched to fail on a planted finding and a missing tool, and the fail-versus-skip call is one line to change.
 	- Closed: 20261214-193700
@@ -1280,7 +1282,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 		- A dry run prints its lines even with `--quiet`, since that's all it's for. `uninstall --dry-run` prints the 2 markers, and both say a dry run doesn't read the crontab. Cheap to change in `cronDryRunText`.
 		- Finding zfs-auto-snapshot's cron files, from `Cron entry`, is left for the real install in Plan step 4, since the item doesn't ask for it.
 	- Branch: a2-1-2026121415293045
-	- Commit: 2f1bb94
+	- Commit: 0f3388e
 	- Test case: dgmj4 `TestCronDryRun`, dgmj7 `TestCronBlockMatchesDesign`, dgmj8 `TestCronTextOnlyOnInstall`.
 	- Verified: 20261214, the quick gate, staticcheck and `go test` passed. dgmj4 failed with the dry-run branch in `run` taken out, and with a `crontab -l` call put in the dry run, which the stand-in `crontab` on PATH caught. golangci-lint reported only the older QF1001 in `args.go`, which 2026121408385724 covers.
 	- Verified: 20261214, every requirement was checked against a built binary too, and the quick gate, staticcheck and golangci-lint passed with the 2 added tests. dgmj7 checks that design.md's block is the one `cronBlock` writes, and failed with a marker changed or a line taken out of design.md. dgmj8 walks every command with `-n`, and failed with the cron text printed for every command. The binary has no `os/exec` call, so a dry run can't read the crontab.
@@ -1343,7 +1345,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Verified: 20261214, dgmpr, dgmn7 and dgmmn fail on the old foundNames, which printed the name twice, and pass after. cicd/cicd.bash --backlog-run-quick, golangci-lint and the test ID check passed.
 	- Swept: foundNames is called from resolveTargets and createDatasets, and both get the dataset wording. Every assert on a same-name error in the tests was updated.
 	- Branch: a2-1-2026121419104168
-	- Commit: dc250a1
+	- Commit: 0f3388e
 	- Test case: dgmpr TestFoundNamesTellApart, dgmn7 TestTopLevelAndHiddenEdges, dgmmn TestBtrfsTargetEdges
 	- Acceptance signoff: Self-closed: matches the expected behavior, and the wording is cheap to change.
 	- Closed: 20261214-193800
@@ -1372,7 +1374,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Verified: 20261214, on verify, dgmpr and dgmnt fail with foundNames adding only a path, and pass on 3635604. The quick gate, golangci-lint and the test ID check passed.
 	- Swept: foundNames is called from resolveTargets and createDatasets. create only reaches it for ZFS, where snapshot names are unique. The dataset case is 2026121419104168.
 	- Branch: a2-1-2026121417103858
-	- Commit: 3635604
+	- Commit: 0f3388e
 	- Test case: dgmpr TestFoundNamesTellApart, dgmnt TestSnapshotNameClashTarget
 	- Acceptance signoff: Self-closed: matches the expected behavior, and dgmpr failed before the fix. The wording is cheap to change, with a Check: entry.
 	- Closed: 20261214-191055
@@ -1407,6 +1409,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Closed: 20261214-163000
 	- 20261214: Prereq added, since 2026121408385232 rewrites most of args.go.
 	- Note: 20261214, changed asserts. dgk74's --desc a --description b went from --desc to --description is given twice. dgmhd's delete --all --recursive went from -r to --recursive takes in what's under each target. dgk69 clears p.typed in place of descArg.
+	- Commit: 0f3388e
 
 - A filter error names an option by its long form, such as --or for -o
 	- ID: 2026121416295208
@@ -1434,7 +1437,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Verified: 20261214, on verify, dgk6h and dgmk5 fail with filterStep.shown giving the long forms, and pass on 3a56689. 18 more lines, such as -not -all, -a alone, and --begin-group ], each named the option as typed. A build run on this box printed -o needs a filter before it for list -o --older-than 1d.
 	- Swept: every error in filters.go, and every optName call. pick.go's 2 filter errors now use the spelling. explainSteps keeps optName, since --explain reads back as a line.
 	- Branch: a2-1-2026121417103858
-	- Commit: 3a56689
+	- Commit: 0f3388e
 	- Test case: dgk6h TestFilterGrouping, dgmk5 TestPickBracketSizeScope, plus dgk65, dgk69 and dgk6p.
 	- Acceptance signoff: Self-closed: matches the expected behavior, and the changed asserts failed before the fix. The wording is cheap to change, with a Check: entry.
 	- Closed: 20261214-191055
@@ -1460,6 +1463,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Branch: a2-1-2026121416405078
 	- Acceptance signoff: Self-closed: mechanical doc fix.
 	- Closed: 20261215-031800
+	- Commit: 0f3388e
 
 - list puts tank/home-old between tank/home and tank/home/user
 	- ID: 2026121417103870
@@ -1484,7 +1488,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Verified: 20261214, on verify, dgmpq fails with plain text compare and passes on 80bf0e1. A build run read-only on this box listed its 29 ZFS sources in the order zfs list gives them.
 	- Swept: sortSnapshots is the only sort in the code. Its last tiebreak is the whole name, which only differs after the @ there.
 	- Branch: a2-1-2026121417103858
-	- Commit: 80bf0e1
+	- Commit: 0f3388e
 	- Test case: dgmpq TestSortKeepsChildrenTogether
 	- Acceptance signoff: Self-closed: matches the expected behavior, and dgmpq failed before the fix.
 	- Closed: 20261214-191055
@@ -1513,7 +1517,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Verified: 20261214, on verify, dgmk0, dgmjt and dgmm0 fail with the kind switch in dryRunText skipped, and pass on b9c2feb.
 	- Swept: dryRunText has one caller, runList. create's dry run has its own text. emptyListText in the tests picks the text by kind now.
 	- Branch: a2-1-2026121417103858
-	- Commit: b9c2feb
+	- Commit: 0f3388e
 	- Test case: dgmk0 TestListTargetsAndFilters, dgmjt TestListDryRun, dgmm0 TestListBtrfsCommands
 	- Acceptance signoff: Self-closed: matches the expected behavior, the changed asserts failed before the fix, and the wording is one constant.
 	- Closed: 20261214-191055
@@ -1535,6 +1539,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Test case: none, a doc line. mdcheck on design.md clean.
 	- Acceptance signoff: Self-closed: mechanical doc fix. Findings F21 fixed.
 	- Closed: 20261215-031800
+	- Commit: 0f3388e
 
 - buildFilters checks for a leftover ] that expr already refuses, so the check never runs
 	- ID: 2026121317492891
@@ -1561,6 +1566,7 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 	- Test case: dgk6h TestFilterGrouping, whose stray ] cases still give the same error from line.
 	- Acceptance signoff: Self-closed: dead code taken out, and the tests that cover its error still pass.
 	- Closed: 20261214-162849
+	- Commit: 0f3388e
 	- 20261214: Prereq added, since 2026121408385232 rewrites buildFilters and may make this one moot.
 
 - delete's error for a missing filter says it never takes every snapshot, but --inc '*' does
