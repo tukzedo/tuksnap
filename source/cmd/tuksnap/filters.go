@@ -3,26 +3,27 @@ package main
 import (
 	"errors"
 	"fmt"
+	"math/big"
 	"regexp"
 	"regexp/syntax"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
 
-// Groups joined by one kind of --and or --or. See Filters in design.md.
-type filterExpr struct {
-	op     string // "and" or "or", or "" with fewer than 2 groups
-	groups [][]filterItem
-}
-
-type filterItem struct {
-	widen      bool
+// One filter and what it does to the list so far. See Filters in design.md.
+type filterStep struct {
+	action     string // add, keep or remove
 	not        bool
-	name       string // canonical, such as inc-glob, or "[" for a bracket
+	name       string // canonical, such as inc-glob, all, or "[" for a bracket
 	value      string
-	ignoreCase bool        // patterns only
-	inner      *filterExpr // brackets only
+	ignoreCase bool         // patterns only
+	matchPath  bool         // patterns only
+	fsType     string       // zfs, btrfs or all; "" on a bracket
+	implicit   bool         // the --all a line starts from when its first filter isn't an --inc
+	inner      []filterStep // brackets only
+	typed      string       // as typed, for errors; "" when implicit
 }
 
 var ageUnits = map[string]string{}
@@ -40,6 +41,34 @@ func init() {
 			ageUnits[f] = unit
 		}
 	}
+}
+
+// Gregorian average, so 12mon is 1y.
+const ageYear = 365*24*time.Hour + 5*time.Hour + 49*time.Minute + 12*time.Second
+
+var ageUnitLen = map[string]time.Duration{"min": time.Minute, "h": time.Hour, "d": 24 * time.Hour, "w": 7 * 24 * time.Hour, "mon": ageYear / 12, "y": ageYear}
+
+// A time.Duration tops out a bit past 292 years, and past that it wraps negative, which would pick every snapshot.
+const maxAgeYears = 292
+
+// Exact, so the limit doesn't move with float rounding.
+func ageDuration(v string) (time.Duration, error) {
+	m := amount.FindStringSubmatch(v)
+	unit := ""
+	if m != nil {
+		unit = ageUnits[strings.ToLower(m[2])]
+	}
+	if unit == "" {
+		return 0, fmt.Errorf("%q isn't an age, such as 36h or 6mon. The units are min, h, d, w, mon, and y", v)
+	}
+	// amount already matched a number, so it can't fail.
+	span, _ := new(big.Rat).SetString(m[1])
+	span.Mul(span, new(big.Rat).SetInt64(int64(ageUnitLen[unit])))
+	if span.Cmp(new(big.Rat).SetInt64(int64(maxAgeYears*ageYear))) > 0 {
+		return 0, fmt.Errorf("%q is more than %d years, the longest age tuksnap takes", v, maxAgeYears)
+	}
+	ns, _ := span.Float64()
+	return time.Duration(ns), nil
 }
 
 // 1000 or 1024 to the power of the index.
@@ -143,8 +172,8 @@ func globRegexp(pat string, ignoreCase bool) (string, error) {
 func checkFilterValue(name, v string) error {
 	switch name {
 	case "older-than", "newer-than":
-		if !isAmount(v, func(u string) bool { return ageUnits[u] != "" }) {
-			return fmt.Errorf("%q isn't an age, such as 36h or 6mon. The units are min, h, d, w, mon, and y", v)
+		if _, err := ageDuration(v); err != nil {
+			return err
 		}
 	case "larger-than", "smaller-than":
 		if !isAmount(v, func(u string) bool { _, ok := sizeUnits[u]; return ok }) {
@@ -163,6 +192,14 @@ func checkFilterValue(name, v string) error {
 		if _, err := globRegexp(v, false); err != nil {
 			return fmt.Errorf("%q %s", v, err)
 		}
+	case "type":
+		if v != "zfs" && v != "btrfs" && v != "all" {
+			return fmt.Errorf("%q isn't zfs, btrfs, or all", v)
+		}
+	case "match":
+		if v != "name" && v != "path" {
+			return fmt.Errorf("%q isn't name or path", v)
+		}
 	}
 	return nil
 }
@@ -171,183 +208,249 @@ type filterBuilder struct {
 	args       []filterArg
 	pos        int
 	ignoreCase bool
+	matchPath  bool
+	fsType     string
 }
 
-// Builds the tree from the filter options in order. A line with only --explain or -i gives an empty tree.
-func buildFilters(args []filterArg) (tree *filterExpr, explain bool, err error) {
-	b := filterBuilder{}
-	for _, a := range args {
-		if a.Name == "explain" {
-			explain = true
-		} else {
-			b.args = append(b.args, a)
-		}
+// Builds the steps from the filter options in order. A line without a filter is one implicit --all, with the modes at its end.
+func buildFilters(args []filterArg) ([]filterStep, error) {
+	b := filterBuilder{args: args, fsType: "all"}
+	// line reads to the end, or fails on a stray ].
+	steps, err := b.line("")
+	if err != nil {
+		return nil, err
 	}
-	tree, err = b.expr(false)
-	if err == nil && b.pos < len(b.args) {
-		err = errors.New("a ] or --end-group doesn't have a [ before it")
+	if len(steps) == 0 {
+		steps = []filterStep{implicitAll(b.fsType)}
 	}
-	return tree, explain, err
+	return steps, nil
 }
 
-func (b *filterBuilder) expr(inBracket bool) (*filterExpr, error) {
-	e := &filterExpr{}
-	var group []filterItem
-loop:
+func implicitAll(fsType string) filterStep {
+	return filterStep{action: "add", name: "all", fsType: fsType, implicit: true}
+}
+
+// What a filter does without --or, --and or --not in front.
+func filterKind(name string) string {
+	switch name {
+	case "inc-glob", "inc-regex", "all":
+		return "inc"
+	case "exc-glob", "exc-regex":
+		return "exc"
+	}
+	return "keep"
+}
+
+// The same at the top level and inside a bracket, since a bracket's inside is read as a line of its own. open is the bracket as typed, or "" at the top level.
+func (b *filterBuilder) line(open string) ([]filterStep, error) {
+	var steps []filterStep
+	fromAll := false
 	for b.pos < len(b.args) {
 		a := b.args[b.pos]
 		switch a.Name {
 		case "ignore-case", "no-ignore-case":
 			b.ignoreCase = a.Name == "ignore-case"
 			b.pos++
-		case "and", "or":
-			if len(group) == 0 {
-				return nil, fmt.Errorf("--%s needs filters before it", a.Name)
-			}
-			if e.op != "" && e.op != a.Name {
-				return nil, errors.New("--and and --or can't go together unless brackets say which goes first")
-			}
-			e.op, e.groups, group = a.Name, append(e.groups, group), nil
+			continue
+		case "match":
+			b.matchPath = a.Value == "path"
 			b.pos++
+			continue
+		case "type":
+			b.fsType = a.Value
+			b.pos++
+			continue
 		case "]":
-			if !inBracket {
-				return nil, errors.New("a ] or --end-group doesn't have a [ before it")
+			if open == "" {
+				return nil, fmt.Errorf("%s doesn't have a [ or --begin-group before it", a.Typed)
 			}
-			break loop
-		default:
-			item, err := b.item(len(group) == 0)
-			if err != nil {
-				return nil, err
+			if len(steps) == 0 {
+				return nil, fmt.Errorf("%s %s has nothing in it", open, a.Typed)
 			}
-			group = append(group, item)
+			return steps, nil
 		}
+		fsType := b.fsType
+		st, prefix, err := b.step(len(steps) == 0)
+		if err != nil {
+			return nil, err
+		}
+		kind := filterKind(st.name)
+		if len(steps) == 0 {
+			if kind == "inc" || (st.name == "[" && !st.not && st.inner[0].action == "add" && !st.inner[0].implicit) {
+				st.action = "add"
+				steps = append(steps, st)
+				continue
+			}
+			fromAll = true
+			steps = append(steps, implicitAll(fsType))
+		}
+		switch {
+		case kind == "inc" && prefix == "" && fromAll:
+			return nil, fmt.Errorf("%s on a line that started from everything needs --or to add, or --and to keep only what matches", st.shown())
+		case kind == "inc" && prefix == "and":
+			st.action = "keep"
+		case kind == "inc":
+			st.action = "add"
+		case kind == "exc":
+			st.action = "remove"
+		case prefix == "or":
+			st.action = "add"
+		default:
+			st.action = "keep"
+		}
+		steps = append(steps, st)
 	}
-	switch {
-	case len(group) > 0:
-		e.groups = append(e.groups, group)
-	case e.op != "":
-		return nil, fmt.Errorf("--%s needs filters after it", e.op)
-	case inBracket:
-		return nil, errors.New("a [ ] has nothing in it")
+	if open != "" {
+		return nil, fmt.Errorf("%s doesn't have a ] or --end-group after it", open)
 	}
-	return e, nil
+	return steps, nil
 }
 
-func (b *filterBuilder) item(first bool) (filterItem, error) {
-	var it filterItem
-	next := func(after string) (filterArg, error) {
+// One [--or|--and] [--not] FILTER, with nothing between them. Returns the --or or --and, which the line turns into an action.
+func (b *filterBuilder) step(first bool) (filterStep, string, error) {
+	var st filterStep
+	last := ""
+	next := func() (filterArg, error) {
 		b.pos++
 		if b.pos >= len(b.args) {
-			return filterArg{}, fmt.Errorf("--%s needs a filter option or [ after it", after)
+			return filterArg{}, fmt.Errorf("%s needs a filter option or [ after it", last)
 		}
 		return b.args[b.pos], nil
 	}
 	a := b.args[b.pos]
+	prefix := ""
 	var err error
-	if a.Name == "widen" {
+	prefixTyped := ""
+	if a.Name == "or" || a.Name == "and" {
 		if first {
-			return it, errors.New("--widen can't be first in its group, since nothing has been dropped yet")
+			return st, "", fmt.Errorf("%s needs a filter before it", a.Typed)
 		}
-		it.widen = true
-		if a, err = next("widen"); err != nil {
-			return it, err
+		prefix, prefixTyped, last = a.Name, a.Typed, a.Typed
+		if a, err = next(); err != nil {
+			return st, "", err
 		}
 	}
 	if a.Name == "not" {
-		it.not = true
-		if a, err = next("not"); err != nil {
-			return it, err
+		st.not, last = true, a.Typed
+		if a, err = next(); err != nil {
+			return st, "", err
 		}
-		if a.Name == "widen" {
-			return it, errors.New("--widen goes before --not")
+		if a.Name == "or" && prefix == "" {
+			return st, "", fmt.Errorf("%s goes after %s, as in %s %s", last, a.Typed, a.Typed, last)
 		}
 	}
+	kind := filterKind(a.Name)
 	switch a.Name {
 	case "[":
 		b.pos++
-		inner, err := b.expr(true)
-		if err != nil {
-			return it, err
-		}
-		if b.pos >= len(b.args) {
-			return it, errors.New("a [ or --begin-group doesn't have a ] after it")
+		if st.inner, err = b.line(a.Typed); err != nil {
+			return st, "", err
 		}
 		b.pos++
-		it.name, it.inner = "[", inner
-	case "inc-glob", "exc-glob", "inc-regex", "exc-regex", "older-than", "newer-than", "larger-than", "smaller-than":
+		st.name, st.typed = "[", a.Typed
+	case "inc-glob", "exc-glob", "inc-regex", "exc-regex", "all", "older-than", "newer-than", "larger-than", "smaller-than":
 		b.pos++
-		it.name, it.value = a.Name, a.Value
-		it.ignoreCase = b.ignoreCase && isPattern(a.Name)
+		st.name, st.value, st.fsType, st.typed = a.Name, a.Value, b.fsType, a.Typed
+		st.ignoreCase = b.ignoreCase && isPattern(a.Name)
+		st.matchPath = b.matchPath && isPattern(a.Name)
 	default:
-		prefix := "not"
-		if !it.not {
-			prefix = "widen"
-		}
-		return it, fmt.Errorf("--%s needs a filter option or [ after it", prefix)
+		return st, "", fmt.Errorf("%s needs a filter option or [ after it", last)
 	}
-	return it, nil
+	name := st.shown()
+	switch {
+	case st.not && kind == "inc" && st.name == "all":
+		return st, "", fmt.Errorf("%s can't go before %s", last, name)
+	case st.not && kind == "inc":
+		// Every spelling of an --inc has inc in it once, as every --exc has exc.
+		return st, "", fmt.Errorf("%s can't go before %s. Use %s", last, name, strings.Replace(name, "inc", "exc", 1))
+	case st.not && kind == "exc":
+		return st, "", fmt.Errorf("%s can't go before %s. Use %s", last, name, strings.Replace(name, "exc", "inc", 1))
+	case prefix == "and" && kind != "inc":
+		return st, "", fmt.Errorf("%s goes only before an --inc or --all, so not before %s", prefixTyped, name)
+	case prefix == "or" && kind == "exc":
+		return st, "", fmt.Errorf("%s can't go before %s, since it would add everything that doesn't match. Use %s [ --all %s PATTERN ]", prefixTyped, name, prefixTyped, name)
+	}
+	return st, prefix, nil
 }
 
 func isPattern(name string) bool {
 	return strings.HasSuffix(name, "-glob") || strings.HasSuffix(name, "-regex")
 }
 
-var explainNames = map[string]string{"inc-glob": "--inc", "exc-glob": "--exc"}
+var explainNames = map[string]string{"inc-glob": "--inc", "exc-glob": "--exc", "[": "a bracket"}
 
-// Puts a bracket pair around every group, one top-level group to a line, and -i or -ni wherever the case of the next pattern changes.
-func explainText(tree *filterExpr) string {
-	if tree == nil || len(tree.groups) == 0 {
+// As typed, or the canonical name for an implicit --all. A bracket is "a bracket" either way.
+func (st filterStep) shown() string {
+	if st.typed == "" || st.name == "[" {
+		return optName(st.name)
+	}
+	return st.typed
+}
+
+func optName(name string) string {
+	if n := explainNames[name]; n != "" {
+		return n
+	}
+	return "--" + name
+}
+
+// The modes explain has printed so far, so it prints one only where it changes.
+type explainModes struct {
+	ignoreCase bool
+	matchPath  bool
+	fsType     string
+}
+
+// One line per step, with what it does first. A bracket's steps are indented under it.
+func explainText(steps []filterStep) string {
+	if len(steps) == 0 || (len(steps) == 1 && steps[0].implicit && steps[0].fsType == "all") {
 		return "No filters.\n\n"
 	}
 	var out strings.Builder
-	ignoreCase := false
-	for k, g := range tree.groups {
-		if k > 0 {
-			out.WriteString("--" + tree.op + " ")
-		}
-		out.WriteString("[ " + explainGroup(g, &ignoreCase) + " ]\n")
-	}
+	explainSteps(&out, steps, "", &explainModes{fsType: "all"})
 	out.WriteString("\n")
 	return out.String()
 }
 
-func explainGroup(g []filterItem, ignoreCase *bool) string {
-	words := make([]string, 0, len(g))
-	for _, it := range g {
-		var w []string
-		if isPattern(it.name) && it.ignoreCase != *ignoreCase {
-			*ignoreCase = it.ignoreCase
-			if it.ignoreCase {
-				w = append(w, "-i")
-			} else {
-				w = append(w, "-ni")
+func explainSteps(out *strings.Builder, steps []filterStep, indent string, m *explainModes) {
+	for _, st := range steps {
+		w := []string{fmt.Sprintf("%-7s", st.action)}
+		if st.fsType != "" && st.fsType != m.fsType {
+			m.fsType = st.fsType
+			w = append(w, "--type", st.fsType)
+		}
+		if isPattern(st.name) && st.matchPath != m.matchPath {
+			m.matchPath = st.matchPath
+			match := "name"
+			if st.matchPath {
+				match = "path"
 			}
+			w = append(w, "--match", match)
 		}
-		if it.widen {
-			w = append(w, "--widen")
+		if isPattern(st.name) && st.ignoreCase != m.ignoreCase {
+			m.ignoreCase = st.ignoreCase
+			caseOpt := "-ni"
+			if st.ignoreCase {
+				caseOpt = "-i"
+			}
+			w = append(w, caseOpt)
 		}
-		if it.not {
+		if st.not {
 			w = append(w, "--not")
 		}
 		switch {
-		case it.inner != nil && len(it.inner.groups) == 1:
-			w = append(w, "[ "+explainGroup(it.inner.groups[0], ignoreCase)+" ]")
-		case it.inner != nil:
-			parts := make([]string, len(it.inner.groups))
-			for k, ig := range it.inner.groups {
-				parts[k] = "[ " + explainGroup(ig, ignoreCase) + " ]"
-			}
-			w = append(w, "[ "+strings.Join(parts, " --"+it.inner.op+" ")+" ]")
-		case isPattern(it.name):
-			name := explainNames[it.name]
-			if name == "" {
-				name = "--" + it.name
-			}
-			w = append(w, name, "'"+strings.ReplaceAll(it.value, "'", `'\''`)+"'")
+		case st.name == "[":
+			out.WriteString(indent + strings.Join(append(w, "["), " ") + "\n")
+			explainSteps(out, st.inner, indent+"    ", m)
+			out.WriteString(indent + "]\n")
+			continue
+		case isPattern(st.name):
+			w = append(w, optName(st.name), "'"+strings.ReplaceAll(st.value, "'", `'\''`)+"'")
+		case st.name == "all":
+			w = append(w, "--all")
 		default:
-			w = append(w, "--"+it.name, it.value)
+			w = append(w, "--"+st.name, st.value)
 		}
-		words = append(words, strings.Join(w, " "))
+		out.WriteString(indent + strings.Join(w, " ") + "\n")
 	}
-	return strings.Join(words, " ")
 }

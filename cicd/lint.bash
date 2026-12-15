@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-##	- Purpose: Lint gate. gofmt is clean, go vet passes, and every shell file parses and passes shellcheck.
+##	- Purpose: Lint gate. gofmt is clean, go vet and golangci-lint pass, and every shell file parses and passes shellcheck.
 ##	- Usage: cicd/lint.bash [--check]    (--check is the same thing, for the hooks)
 ##	History: At bottom of script.
 ##
@@ -27,6 +27,23 @@ bad="$(gofmt -l source)"
 if [[ -n ${bad} ]]; then printf 'lint: gofmt wants changes in:\n%s\n' "${bad}" >&2; fail=1; fi
 
 (cd -- source && GOMAXPROCS="${BUILD_JOBS}" go vet -p "${BUILD_JOBS}" ./...) || { printf 'lint: go vet\n' >&2; fail=1; }
+
+# Its errcheck is the only thing here that catches a dropped write error. Missing fails, like shellcheck, so a gate never passes without it.
+golangci="$(fGoToolPath golangci-lint)"
+if [[ -n ${golangci} ]]; then
+	# A v1 first on PATH only fails on a flag v2 has, so name the cause here.
+	want="$(fGoToolWant golangci-lint || true)"; want="${want#v}"
+	have="$("${golangci}" --version 2>/dev/null | sed -n 's/.* version v\{0,1\}\([0-9][0-9.]*\).*/\1/p;q' || true)"
+	if [[ -n ${want} && ${have%%.*} != "${want%%.*}" ]]; then
+		printf 'lint: %s is golangci-lint %s, but %s is recorded (go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v%s)\n' "${golangci}" "${have:-of unknown version}" "${want}" "${want}" >&2
+		fail=1
+	else
+		(cd -- source && GOMAXPROCS="${BUILD_JOBS}" "${golangci}" run --concurrency "${BUILD_JOBS}" --output.text.colors=false ./...) || { printf 'lint: golangci-lint\n' >&2; fail=1; }
+	fi
+else
+	printf 'lint: golangci-lint is missing (go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@%s)\n' "$(fGoToolWant golangci-lint || echo latest)" >&2
+	fail=1
+fi
 
 # Tracked and new files both, so a script nobody added yet still gets checked.
 mapfile -t files < <(git ls-files --cached --others --exclude-standard | while IFS= read -r f; do
@@ -56,3 +73,5 @@ printf 'lint: ok (%d shell files)\n' "${#files[@]}"
 ##	History:
 ##		- 2026-12-12: Created.
 ##		- 2026-12-14: Takes the job count from config.bash, and runs at low priority. cicd.bash runs it as its lint step.
+##		- 2026-12-14: Runs golangci-lint, and fails when it's missing.
+##		- 2026-12-14: Fails with both versions named when the golangci-lint found is another major version than the recorded one.

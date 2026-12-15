@@ -121,13 +121,13 @@ GFS-rotated snapshots fit into an even more robust version of the old "Backups R
 
 ### Filters
 
-`list`, `delete`, and the config's prune rules all take the same filters.
+`list`, `delete`, and the config's prune rules all take the same filters. `create` takes the ones that pick by name, in place of targets.
 
 ~~~bash
 tuksnap list tank --inc '*_zfs-auto-snap_*' --older-than 60d --exc '*keep*'
 ~~~
 
-They pick by name, with a wildcard or a regex, and by age or size. `--widen` in front of a filter puts back snapshots that an earlier one dropped. `--and` and `--or` join groups of filters, and `[` and `]` work like parentheses. `--explain` prints the filters with the brackets written in, so a delete can be checked before it runs.
+They pick by name, with a wildcard or a regex, and by age or size. They're read left to right, and each one works on the list so far. `--inc` adds what matches and `--exc` removes it. An age or a size keeps only what matches, unless `--or` is in front, and then it adds. `[` and `]` work like parentheses. `--explain` prints each filter after what it does, so a delete can be checked before it runs.
 
 ### Manual delete
 
@@ -137,7 +137,7 @@ They pick by name, with a wildcard or a regex, and by age or size. `--widen` in 
 
 - Only `--yes` skips the question, and `--quiet` still asks.
 
-- `--dry-run` works on every command. It prints the `zfs` or `btrfs` commands instead of running them.
+- `--dry-run` works on every command. It prints the `zfs` or `btrfs` commands instead of running them, or on `install` and `uninstall`, the crontab lines.
 
 ### Snapshot names
 
@@ -199,6 +199,8 @@ It builds, but it doesn't do anything yet.
 
 - shellcheck, for the scripts under `cicd/`.
 
+- golangci-lint, at the version in `cicd/config.bash`. `cicd/lint.bash` looks for it on PATH and in Go's own bin folders, and fails without it.
+
 - `zfs` and `zpool`, or `btrfs`, to run it for real. Anything that changes a snapshot needs root.
 
 ~~~bash
@@ -206,7 +208,7 @@ cicd/lint.bash
 (cd source && go test ./...)
 ~~~
 
-`cicd/lint.bash` runs gofmt, `go vet`, and shellcheck. Work is done on `dev`, and releases are merged into `main`.
+`cicd/lint.bash` runs gofmt, `go vet`, golangci-lint, and shellcheck. Work is done on `dev`, and releases are merged into `main`.
 
 ## Support
 
