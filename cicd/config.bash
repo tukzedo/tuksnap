@@ -71,6 +71,20 @@ fLowPriority(){
 	renice 19 -p "$$" >/dev/null 2>&1 || true
 	if command -v ionice >/dev/null 2>&1; then ionice -c 3 -p "$$" >/dev/null 2>&1 || true; fi
 }
+## On PATH, else GOBIN, GOPATH's bin, or ~/.go/bin, where this box's go tools are.
+fGoToolPath(){ local found="" dir="" goPath=""
+	found="$( command -v "$1" 2>/dev/null || true )"
+	goPath="$(go env GOPATH 2>/dev/null || true)"
+	for dir in "$(go env GOBIN 2>/dev/null || true)" "${goPath:+${goPath%%:*}/bin}" "${HOME}/.go/bin"; do
+		if [[ -z "${found}" && -n "${dir}" && -x "${dir}/$1" ]]; then found="${dir}/$1"; fi
+	done
+	echo "${found}"
+}
+## The recorded version of a go tool, from GO_TOOL_VERSIONS.
+fGoToolWant(){ local spec=""
+	for spec in "${GO_TOOL_VERSIONS[@]}"; do [[ "${spec%%=*}" == "$1" ]] && { echo "${spec#*=}"; return 0; }; done
+	return 1
+}
 
 ## The license is stock, so it stays as it came. lint.bash finds the shell files itself.
 MD_LINT_GLOBS=(
@@ -85,3 +99,4 @@ LINT_LOG_DIR="cicd/artifacts/lint"
 
 ##	History:
 ##		- 2026-12-14: Created, trimmed from flisty's. No dogfood, publish, or suite yet.
+##		- 2026-12-14: fGoToolPath moved here from cicd.bash, so lint.bash finds golangci-lint the same way.

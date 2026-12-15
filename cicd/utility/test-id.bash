@@ -90,6 +90,8 @@ fSites(){
 				awk -v file="${f#"${root}/"}" -v pat="${goPat}" '
 					/^\/\/ \[[0-9A-Za-z]+\]/ { cid = $2; gsub(/[][]/, "", cid); next }
 					/^\/\// { next }
+					## TestMain is the package setup hook, not a test.
+					/^func TestMain[(]/ { cid = ""; next }
 					$0 ~ pat {
 						id = (cid == "" ? "-" : cid)
 						if (match($0, /\/\/ \[[0-9A-Za-z]+\][[:space:]]*$/)) { id = substr($0, RSTART + 4); sub(/\].*/, "", id) }
@@ -183,3 +185,4 @@ exit 0
 ##		- 20261025: --list prints each test's ID and label for the suites named, so cicd.bash --list can say what a run would check.
 ##		- 20261026: IDs are minutes since 2000 in Crockford base 32. A taken minute goes to the next free one. -n mints several.
 ##		- 20261214: Copied from flisty. A Go test's ID is on the comment line above its func. No suite yet.
+##		- 20261214: TestMain is skipped, since it's the setup hook rather than a test.

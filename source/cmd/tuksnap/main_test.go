@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"errors"
+	"os"
 	"strings"
 	"testing"
 )
@@ -50,12 +52,12 @@ func TestRun(t *testing.T) {
 		{[]string{"--about", "--help"}, about},
 		{[]string{"--config=x", "--help"}, helpText},
 		{[]string{"-v"}, bad},
-		{[]string{"--verbose", "list"}, notYetText},
+		{[]string{"--verbose", "list"}, emptyListText([]string{"list"})},
 		{[]string{"--", "--help"}, bad},
 		{[]string{"--config", "--help"}, bad},
-		{[]string{"-config", "--about", "list"}, notYetText},
-		{[]string{"list", "--inc-glob", "--version"}, notYetText},
-		{[]string{"list", "--exclude-r", "--donate"}, notYetText},
+		{[]string{"-config", "--about", "list"}, emptyListText([]string{"list"})},
+		{[]string{"list", "--inc-glob", "--version"}, emptyListText([]string{"list"})},
+		{[]string{"list", "--exclude-r", "--donate"}, emptyListText([]string{"list"})},
 		{[]string{"list", "--older-than", "--help", "--about"}, about},
 		{[]string{"-"}, bad},
 		{[]string{"---help"}, bad},
@@ -89,7 +91,7 @@ func TestRun(t *testing.T) {
 
 // [dgk5y]
 func TestTextsHaveTheirParts(t *testing.T) {
-	for _, s := range []string{"auto", "create", "list", "delete", "prune", "rollback", "install, uninstall", "--dry-run", "--yes", "--quiet", "--verbose", "--vv", "--config", "--about", "--donate", "--explain", "--widen", "--not", "--begin-gr[ou]p", "--force"} {
+	for _, s := range []string{"auto", "create", "list", "delete", "prune", "rollback", "install, uninstall", "--dry-run", "--yes", "--quiet", "--verbose", "--vv", "--config", "--about", "--donate", "--explain", "--all", "--not", "--begin-gr[ou]p", "--force"} {
 		if !strings.Contains(helpText, s) {
 			t.Errorf("help doesn't mention %q", s)
 		}
@@ -139,5 +141,43 @@ func TestInfoOptionEdges(t *testing.T) {
 		if stdout.String() != c.want {
 			t.Errorf("%q: got\n%s\nwant\n%s", name, stdout.String(), c.want)
 		}
+	}
+}
+
+type failWriter struct{}
+
+func (failWriter) Write([]byte) (int, error) { return 0, errors.New("no space left on device") }
+
+// [dgmhs] A failed write exits non-zero, as coreutils do, rather than 0 with nothing printed.
+func TestWriteErrors(t *testing.T) {
+	lines := [][]string{{"--help"}, {"--version"}, {"--about"}, {"--donate"}, {"list"}, {"list", "--inc", "a", "--explain"}}
+	for _, args := range lines {
+		name := strings.Join(args, " ")
+		var stderr bytes.Buffer
+		if code := run(args, failWriter{}, &stderr); code != 1 || !strings.HasPrefix(stderr.String(), "tuksnap: can't write the output: no space left on device.") {
+			t.Errorf("%q to a full stdout: exit %d, stderr %q, want exit 1 and an error", name, code, stderr.String())
+		}
+		checkSpacing(t, name, stderr.String(), false)
+		if code := run(args, failWriter{}, failWriter{}); code != 1 {
+			t.Errorf("%q with both full: exit %d, want 1", name, code)
+		}
+		var stdout bytes.Buffer
+		if code := run(args, &stdout, failWriter{}); code != 0 || stdout.Len() == 0 {
+			t.Errorf("%q with only stderr full: exit %d, want 0 and the output", name, code)
+		}
+	}
+	var stdout bytes.Buffer
+	if code := run([]string{"--bogus"}, &stdout, failWriter{}); code != 2 || stdout.Len() != 0 {
+		t.Errorf("a bad argument with a full stderr: exit %d, want 2", code)
+	}
+	full, err := os.OpenFile("/dev/full", os.O_WRONLY, 0)
+	if err != nil {
+		t.Logf("no /dev/full, skipped the real file: %v", err)
+		return
+	}
+	defer func() { _ = full.Close() }()
+	var stderr bytes.Buffer
+	if code := run([]string{"--help"}, full, &stderr); code != 1 || !strings.Contains(stderr.String(), "no space left on device") {
+		t.Errorf("--help > /dev/full: exit %d, stderr %q, want exit 1 and an error", code, stderr.String())
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"math/rand/v2"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -15,12 +16,12 @@ func TestParseCommands(t *testing.T) {
 	// Each with the least that its command needs.
 	for _, line := range [][]string{{"auto"}, {"create", "tank"}, {"list"}, {"delete", "--inc", "x"}, {"prune"}, {"rollback", "tank@x"}, {"install"}, {"uninstall"}} {
 		var stdout, stderr bytes.Buffer
-		if code := run(line, &stdout, &stderr); code != 0 || stdout.String() != notYetText || stderr.Len() != 0 {
+		if code := run(line, &stdout, &stderr); code != 0 || stdout.String() != passText(line) || stderr.Len() != 0 {
 			t.Errorf("%s: exit %d, stdout %q, stderr %q", line[0], code, stdout.String(), stderr.String())
 		}
 	}
 	p := parseArgs([]string{"-y", "list", "tank/home@x", "--", "-odd", "--help"})
-	if p.err != nil || p.command != "list" || !reflect.DeepEqual(p.targets, []string{"tank/home@x", "-odd", "--help"}) || p.info != "" {
+	if p.err != nil || p.command != "list" || !reflect.DeepEqual(p.targets, []target{{"tank/home@x", "all"}, {"-odd", "all"}, {"--help", "all"}}) || p.info != "" {
 		t.Errorf("targets after --: %+v", p)
 	}
 	if p := parseArgs([]string{"--", "list"}); p.err != nil || p.command != "list" {
@@ -49,20 +50,20 @@ func TestParseOptions(t *testing.T) {
 		{"list", "--inc-r", "x"}, {"list", "--inc-regex", "x"}, {"list", "--include-r", "x"}, {"list", "--include-regex", "x"}, {"list", "--exc-r", "x"}, {"list", "--exclude-regex", "x"},
 		{"list", "--older-than", "1d", "--newer-than=2h", "--larger-than", "1GB", "-smaller-than=2GiB"},
 		{"list", "-i", "--inc", "x", "-ni", "--ignore-case", "--no-ignore-case"},
-		{"list", "[", "--inc", "x", "--or", "--not", "--inc", "y", "]", "--and", "--begin-group", "--inc", "w", "--widen", "--exc", "z", "--end-group", "--begin-grp", "--inc", "v", "--end-grp"},
+		{"list", "[", "--inc", "x", "--or", "--not", "--older-than", "1d", "]", "--or", "--begin-group", "--inc", "w", "-o", "--older-than", "1d", "--exc", "z", "--end-group", "--begin-grp", "--inc", "v", "-a", "--all", "--end-grp", "--type", "zfs", "--match", "path"},
 	} {
 		var stdout, stderr bytes.Buffer
-		if code := run(args, &stdout, &stderr); code != 0 || stdout.String() != notYetText {
+		if code := run(args, &stdout, &stderr); code != 0 || stdout.String() != passText(args) {
 			t.Errorf("%q: exit %d, stderr %q", args, code, stderr.String())
 		}
 	}
 
 	p := parseArgs([]string{"-y", "--dry-run", "list", "--vv", "--config", "--help", "tank"})
-	if p.err != nil || !p.yes || !p.dryRun || p.level != "vv" || p.config != "--help" || p.info != "" || !reflect.DeepEqual(p.targets, []string{"tank"}) {
+	if p.err != nil || !p.yes || !p.dryRun || p.level != "vv" || p.config != "--help" || p.info != "" || !reflect.DeepEqual(p.targets, []target{{"tank", "all"}}) {
 		t.Errorf("parsed %+v", p)
 	}
 	p = parseArgs([]string{"delete", "--include-g=a=b", "--begin-group", "-exc-r", "-c", "]", "--older-than", "1d"})
-	want := []filterArg{{"inc-glob", "a=b"}, {"[", ""}, {"exc-regex", "-c"}, {"]", ""}, {"older-than", "1d"}}
+	want := []filterArg{{"inc-glob", "a=b", "--include-g"}, {"[", "", "--begin-group"}, {"exc-regex", "-c", "-exc-r"}, {"]", "", "]"}, {"older-than", "1d", "--older-than"}}
 	if p.err != nil || !reflect.DeepEqual(p.filters, want) {
 		t.Errorf("filters %+v, err %v", p.filters, p.err)
 	}
@@ -100,11 +101,12 @@ func TestParseErrors(t *testing.T) {
 		{[]string{"--quiet", "list", "--vv"}, "--quiet and --vv can't go together"},
 		{[]string{"list", "--vv", "-v"}, "--vv and -v can't go together"},
 		{[]string{"list", "--config=a", "--config", "b"}, "--config is given twice"},
+		{[]string{"list", "--config=a", "-config", "b"}, "-config is given twice"},
 		{[]string{"list", "--force"}, "--force only goes with rollback"},
-		{[]string{"create", "--inc", "x"}, "--inc only goes with list and delete"},
-		{[]string{"prune", "["}, "[ only goes with list and delete"},
-		{[]string{"auto", "--explain"}, "--explain only goes with list and delete"},
-		{[]string{"-i", "rollback"}, "-i only goes with list and delete"},
+		{[]string{"rollback", "--inc", "x"}, "--inc only goes with create, list, and delete"},
+		{[]string{"prune", "["}, "[ only goes with create, list, and delete"},
+		{[]string{"auto", "--explain"}, "--explain only goes with create, list, delete, and prune"},
+		{[]string{"-i", "rollback"}, "-i only goes with create, list, and delete"},
 		{[]string{"bogus", "--force"}, `"bogus" isn't a command`},
 		{[]string{"list", "--bogus", "--force"}, "--bogus isn't an option"},
 	}
@@ -125,13 +127,14 @@ func TestParseErrors(t *testing.T) {
 		swallowed := spec.value != ""
 		stdout.Reset()
 		stderr.Reset()
-		code = run(append(append([]string{}, c.args...), "--donate"), &stdout, &stderr)
+		withDonate := append(append([]string{}, c.args...), "--donate")
+		code = run(withDonate, &stdout, &stderr)
 		if swallowed && checkFilterValue(spec.name, "--donate") != nil {
 			// Taken as the value, then refused as an age or a size.
 			if code != 2 || !strings.Contains(stderr.String(), `"--donate" isn't`) {
 				t.Errorf("%q --donate: exit %d, stderr %q, want --donate refused as the value", name, code, stderr.String())
 			}
-		} else if swallowed && (code != 0 || stdout.String() != notYetText) {
+		} else if swallowed && (code != 0 || stdout.String() != passText(withDonate)) {
 			t.Errorf("%q --donate: exit %d, stdout %q, want --donate read as the value", name, code, stdout.String())
 		}
 		if !swallowed && (code != 0 || stdout.String() != donateText || stderr.Len() != 0) {
@@ -170,7 +173,7 @@ func expandOptional(s string) []string {
 // [dgk68]
 func TestHelpListsEveryOption(t *testing.T) {
 	inHelp := map[string]bool{}
-	for _, word := range regexp.MustCompile(`(?m)(?:^|[ ,])(--?[a-z][a-z\[\]-]*)`).FindAllStringSubmatch(helpText, -1) {
+	for _, word := range regexp.MustCompile(`(?m)(?:^|[ ,])(--?[a-zA-Z][a-zA-Z\[\]-]*)`).FindAllStringSubmatch(helpText, -1) {
 		for _, s := range expandOptional(word[1]) {
 			inHelp[strings.TrimLeft(s, "-")] = true
 		}
@@ -201,7 +204,7 @@ func TestParseOneDashOrTwo(t *testing.T) {
 			cmd = []string{"create", "tank"}
 		}
 		// The grouping options need filters around them to make a line that passes.
-		around := map[string][2][]string{"and": {{"--inc", "a"}, {"--inc", "b"}}, "or": {{"--inc", "a"}, {"--inc", "b"}}, "widen": {{"--inc", "a"}, {"--inc", "b"}}, "not": {nil, {"--inc", "b"}}, "[": {nil, {"--inc", "b", "]"}}, "]": {{"[", "--inc", "a"}, nil}}[spec.name]
+		around := map[string][2][]string{"and": {{"--inc", "a"}, {"--inc", "b"}}, "or": {{"--inc", "a"}, {"--inc", "b"}}, "not": {nil, {"--older-than", "1d"}}, "[": {nil, {"--inc", "b", "]"}}, "]": {{"[", "--inc", "a"}, nil}}[spec.name]
 		line := func(dashes string) []string {
 			l := append(append([]string{}, cmd...), around[0]...)
 			if l = append(l, dashes+s); spec.value != "" {
@@ -213,8 +216,17 @@ func TestParseOneDashOrTwo(t *testing.T) {
 		if one.err != nil || two.err != nil {
 			t.Errorf("-%s: errors %v and %v", s, one.err, two.err)
 		}
-		one.err, two.err, one.levelArg, two.levelArg, one.descArg, two.descArg = nil, nil, "", "", "", ""
-		if !reflect.DeepEqual(one, two) {
+		// Only the spellings differ, so they're cleared on copies, and two keeps its own for the --s=x check below.
+		spelled := func(p parsed) parsed {
+			p.err, p.levelArg, p.typed = nil, "", nil
+			p.filters = slices.Clone(p.filters)
+			for i := range p.filters {
+				p.filters[i].Typed = ""
+			}
+			p.steps = clearTyped(p.steps)
+			return p
+		}
+		if !reflect.DeepEqual(spelled(one), spelled(two)) {
 			t.Errorf("-%s and --%s differ: %+v and %+v", s, s, one, two)
 		}
 		if eq := parseArgs(append(append([]string{}, cmd...), "--"+s+"="+sampleValue(spec))); spec.value != "" && (eq.err != nil || !reflect.DeepEqual(eq.filters, two.filters) || eq.config != two.config || eq.desc != two.desc) {
@@ -222,7 +234,7 @@ func TestParseOneDashOrTwo(t *testing.T) {
 		}
 	}
 	p := parseArgs([]string{"list", "--", "[", "]", "--inc", "x"})
-	if p.err != nil || len(p.filters) != 0 || !reflect.DeepEqual(p.targets, []string{"[", "]", "--inc", "x"}) {
+	if p.err != nil || len(p.filters) != 0 || !reflect.DeepEqual(p.targets, []target{{"[", "all"}, {"]", "all"}, {"--inc", "all"}, {"x", "all"}}) {
 		t.Errorf("after --, brackets and options should be targets: %+v", p)
 	}
 }
@@ -234,6 +246,10 @@ func sampleValue(spec optSpec) string {
 		return "1d"
 	case "a size":
 		return "1GB"
+	case "zfs, btrfs, or all":
+		return "zfs"
+	case "name or path":
+		return "path"
 	}
 	return "x"
 }
@@ -259,10 +275,17 @@ func TestParseRandomLines(t *testing.T) {
 				t.Fatalf("%s: exit %d, stdout %q, stderr %q, want exit 2 and one error line", name, code, stdout.String(), stderr.String())
 			}
 		case p.info == "" && p.explain:
-			if code != 0 || stderr.Len() != 0 || stdout.String() != explainText(p.tree) {
+			if code != 0 || stderr.Len() != 0 || stdout.String() != explainText(p.steps) {
 				t.Fatalf("%s: exit %d, stdout %q, stderr %q, want exit 0 and the --explain text", name, code, stdout.String(), stderr.String())
 			}
-		case code != 0 || stderr.Len() != 0 || stdout.String() != texts[p.info]:
+		case p.info == "" && p.command == "list" && len(p.targets) > 0:
+			// Nothing is named anything on the empty system.
+			if code != 2 || stdout.Len() != 0 || !errLine.MatchString(stderr.String()) || !strings.HasPrefix(stderr.String(), "tuksnap: nothing is named ") {
+				t.Fatalf("%s: exit %d, stdout %q, stderr %q, want exit 2 and nothing is named", name, code, stdout.String(), stderr.String())
+			}
+		case p.info == "" && (code != 0 || stderr.Len() != 0 || stdout.String() != passText(line)):
+			t.Fatalf("%s: exit %d, stdout %q, stderr %q, want exit 0 and the text for a passing line", name, code, stdout.String(), stderr.String())
+		case p.info != "" && (code != 0 || stderr.Len() != 0 || stdout.String() != texts[p.info]):
 			t.Fatalf("%s: exit %d, stdout %q, stderr %q, want exit 0 and the %q text", name, code, stdout.String(), stderr.String(), p.info)
 		}
 
@@ -326,10 +349,12 @@ func TestCommandArgs(t *testing.T) {
 		{[]string{"rollback", "tank@x", "--description=x"}, "--description only goes with create"},
 		{[]string{"create", "tank", "--desc"}, "--desc needs a description after it"},
 		{[]string{"create", "tank", "--desc="}, "--desc needs a description after it"},
-		{[]string{"create", "tank", "--desc", "a", "--description", "b"}, "--desc is given twice"},
+		{[]string{"create", "tank", "--desc", "a", "--description", "b"}, "--description is given twice"},
+		{[]string{"create", "tank", "-description=a", "-description=b"}, "-description is given twice"},
+		{[]string{"create", "tank", "--description=a", "-desc", "b"}, "-desc is given twice"},
 		{[]string{"create", "tank", "-description=a/b"}, `-description can't have '/'`},
 		// Scope errors come first, as they did before this check.
-		{[]string{"rollback", "--inc", "x"}, "--inc only goes with list and delete"},
+		{[]string{"rollback", "--inc", "x"}, "--inc only goes with create, list, and delete"},
 	} {
 		name := strings.Join(c.args, " ")
 		var stdout, stderr bytes.Buffer
@@ -347,18 +372,18 @@ func TestCommandArgs(t *testing.T) {
 	}
 
 	for _, line := range [][]string{
-		{"delete", "--inc", "x"}, {"delete", "tank", "pool", "--older-than", "1d"}, {"delete", "--not", "--exc-r", "x"}, {"delete", "[", "--larger-than", "1GB", "]"},
-		{"create", "tank"}, {"create", "tank", "/mnt/data", "--desc", "before-kernel-upgrade"}, {"create", "--description=a.b:c_D-9", "tank"}, {"create", "tank", "--desc", "x_tuksnap_hourly"},
+		{"delete", "--inc", "x"}, {"delete", "tank", "pool", "--older-than", "1d"}, {"delete", "tank", "--exc-r", "x"}, {"delete", "tank", "[", "--larger-than", "1GB", "]"},
+		{"create", "tank"}, {"create", "tank", "/mnt/data", "--desc", "before-kernel-upgrade"}, {"create", "--description=a.b_D-9", "tank"}, {"create", "tank", "--desc", "x_tuksnap_hourly"},
 		{"rollback", "tank/home@x"}, {"rollback", "/opt/bsnaps/@/0s7kf0g_20261101-010000_utcm0800_tuksnap_hourly", "--force"}, {"rollback", "--", "-odd@x"},
-		{"list"}, {"list", "tank", "pool", "/mnt/data"},
+		{"list"}, {"delete", "--all", "tank", "pool", "/mnt/data"},
 		{"auto", "--quiet"}, {"prune", "--dry-run"}, {"install", "-y"}, {"uninstall"},
 	} {
 		var stdout, stderr bytes.Buffer
-		if code := run(line, &stdout, &stderr); code != 0 || stdout.String() != notYetText || stderr.Len() != 0 {
+		if code := run(line, &stdout, &stderr); code != 0 || stdout.String() != passText(line) || stderr.Len() != 0 {
 			t.Errorf("%q: exit %d, stderr %q", line, code, stderr.String())
 		}
 	}
-	if p := parseArgs([]string{"create", "tank", "--desc", "x"}); p.err != nil || p.desc != "x" || !reflect.DeepEqual(p.targets, []string{"tank"}) {
+	if p := parseArgs([]string{"create", "tank", "--desc", "x"}); p.err != nil || p.desc != "x" || !reflect.DeepEqual(p.targets, []target{{"tank", "all"}}) {
 		t.Errorf("create: %+v", p)
 	}
 	if p := parseArgs([]string{"delete", "--explain", "--inc", "x"}); p.err != nil || !p.explain {
@@ -372,7 +397,7 @@ func TestDescription(t *testing.T) {
 	if len("0s7kf0g_20261101-010000_utcm0800_"+long) != 255 {
 		t.Fatalf("a %d-byte description doesn't make a 255-byte name", maxDescLen)
 	}
-	for _, d := range []string{"x", "before-kernel-upgrade", "A.b:c_9-z", "tuksnap", "tuksnap-hourly", "x_tuksnap_", "_tuksnap_", long} {
+	for _, d := range []string{"x", "before-kernel-upgrade", "A.b_c_9-z", "tuksnap", "tuksnap-hourly", "x_tuksnap_", "_tuksnap_", long} {
 		if err := checkDesc(d); err != nil {
 			t.Errorf("%q: %v", d, err)
 		}
@@ -385,6 +410,7 @@ func TestDescription(t *testing.T) {
 		"a/b":                    `can't have '/'`,
 		"a b":                    `can't have ' '`,
 		"a@b":                    `can't have '@'`,
+		"a:b":                    `can't have ':'`,
 		"a\tb":                   `can't have '\t'`,
 		"a\nb":                   `can't have '\n'`,
 		"café":                   `can't have 'é'`,
@@ -408,21 +434,43 @@ func TestDescription(t *testing.T) {
 
 // [dgk7e]
 func TestDeleteNeedsAPickingFilter(t *testing.T) {
-	// Walks the table, so a filter option added later is sorted too: one that takes a value picks snapshots, one that doesn't can't stand alone.
+	// Walks the table, so a filter option added later is sorted too: one that picks snapshots passes alone, and the rest can't stand alone.
 	lines := [][]string{{"delete", "["}, {"delete", "]"}, {"delete", "[", "]"}}
+	picks := map[string]bool{"inc-glob": true, "exc-glob": true, "inc-regex": true, "exc-regex": true, "all": true, "older-than": true, "newer-than": true, "larger-than": true, "smaller-than": true}
+	doesnt := map[string]bool{"ignore-case": true, "no-ignore-case": true, "[": true, "]": true, "and": true, "or": true, "not": true, "explain": true, "type": true, "match": true, "recursive": true}
+	picking := 0
 	for s, spec := range options {
-		if spec.scope != filterCommands {
+		if spec.scope != filterCommands && spec.scope != nameFilterCommands && spec.scope != explainCommands {
 			continue
 		}
-		if spec.value == "" {
-			lines = append(lines, []string{"delete", "--" + s}, []string{"delete", "-" + s, "tank"})
+		if picks[spec.name] == doesnt[spec.name] {
+			t.Errorf("--%s isn't sorted into one that picks snapshots or one that doesn't", s)
+		}
+		if !picks[spec.name] {
+			if spec.value == "" {
+				lines = append(lines, []string{"delete", "--" + s}, []string{"delete", "-" + s, "tank"})
+			} else {
+				lines = append(lines, []string{"delete", "--" + s, sampleValue(spec)}, []string{"delete", "tank", "-" + s + "=" + sampleValue(spec)})
+			}
 			continue
 		}
-		for _, line := range [][]string{{"delete", "--" + s, sampleValue(spec)}, {"delete", "tank", "-" + s + "=" + sampleValue(spec)}} {
+		picking++
+		// With a target, since an --exc or an age first would need a start without one.
+		l := []string{"delete", "tank", "--" + s}
+		short := []string{"delete", "tank", "-" + s}
+		if spec.value != "" {
+			l = append(l, sampleValue(spec))
+			short[2] += "=" + sampleValue(spec)
+		}
+		for _, line := range [][]string{l, short} {
 			if code, stdout, stderr := runLine(line...); code != 0 || stdout != notYetText || stderr != "" {
 				t.Errorf("%q: exit %d, stdout %q, stderr %q", line, code, stdout, stderr)
 			}
 		}
+	}
+	// --inc, --exc and their regex forms in every spelling, --all, and the 4 ages and sizes.
+	if picking < 20 {
+		t.Errorf("only %d spellings pick snapshots", picking)
 	}
 	for _, line := range lines {
 		if code, _, stderr := runLine(line...); code != 2 || !strings.HasPrefix(stderr, "tuksnap: delete needs a filter") {
@@ -444,5 +492,90 @@ func TestEmptyTargetEveryCommand(t *testing.T) {
 				t.Errorf("%q: exit %d, stderr %q", line, code, stderr)
 			}
 		}
+	}
+}
+
+// [dgmhd] create's targets or filters, the start rule, -r, the list options, and --type on targets.
+func TestCreateAndStart(t *testing.T) {
+	for _, line := range []string{
+		"create tank pool /mnt/data",
+		"create --inc tank/*",
+		"create --all --exc *tmp*",
+		"create [ --inc a ]",
+		"create --inc-r x -o --not [ --exc y ]",
+		"create -i --type zfs --match path --inc /mnt/*",
+		"create --type zfs -i tank",
+		"create tank -r",
+		"create --recursive tank --desc before-upgrade",
+		"delete tank --exc x",
+		"delete tank pool --older-than 1d",
+		"delete --all --older-than 1d",
+		"delete --inc a --exc b",
+		"delete [ --inc a ] --older-than 1d",
+		"delete -r tank --all",
+		"list --older-than 1d",
+		"list -r",
+		"list --names -H",
+		"list --json --no-headers",
+		"list -n",
+		"rollback tank@x --no-save-current",
+		"prune --explain",
+	} {
+		if code, stdout, stderr := runLine(strings.Fields(line)...); code != 0 || stdout != passText(strings.Fields(line)) || stderr != "" {
+			t.Errorf("%s: exit %d, stdout %q, stderr %q", line, code, stdout, stderr)
+		}
+	}
+	if code, stdout, _ := runLine("create", "--inc", "a", "--explain"); code != 0 || stdout != "add     --inc 'a'\n\n" {
+		t.Errorf("create --explain: exit %d, %q", code, stdout)
+	}
+
+	const noStart = " needs a target, or a first filter that's an --inc, an --all, or a [ that starts with one"
+	for line, want := range map[string]string{
+		"create tank --inc a":         "create takes targets or filters, but not both",
+		"create --all tank":           "create takes targets or filters, but not both",
+		"create tank [ --inc a ]":     "create takes targets or filters, but not both",
+		"create tank --inc a --or":    "--or needs a filter option or [ after it",
+		"create --older-than 1d tank": "--older-than only goes with list and delete",
+		"create --larger-than 1GB":    "--larger-than only goes with list and delete",
+		"create":                      "create" + noStart,
+		"create --exc a":              "create" + noStart,
+		"create --not [ --inc a ]":    "create" + noStart,
+		"create [ --exc a ]":          "create" + noStart,
+		"create -i --type zfs":        "create" + noStart,
+		"delete --exc a":              "delete" + noStart,
+		"delete --older-than 1d":      "delete" + noStart,
+		"delete --not [ --inc a ]":    "delete" + noStart,
+		"delete --type zfs":           "delete needs a filter, such as --inc or --older-than",
+		"delete":                      "delete needs a filter, such as --inc or --older-than",
+		"create --inc a -r":           "-r takes in what's under each target, so create needs a target with it",
+		"delete --all --recursive":    "--recursive takes in what's under each target, so delete needs a target with it",
+		"list --names --json":         "--names and --json can't go together",
+		"list -json -names":           "-names and -json can't go together",
+		"create tank --desc a:b":      "--desc can't have ':'",
+		"rollback tank@x -r":          "-r only goes with create, list, and delete",
+		"list --no-save-current":      "--no-save-current only goes with rollback",
+		"delete --json --all":         "--json only goes with list",
+		"create -H tank":              "-H only goes with list",
+		"rollback --explain tank@x":   "--explain only goes with create, list, delete, and prune",
+		"auto -r":                     "-r only goes with create, list, and delete",
+		"create tank --match path -i -r --type all --inc x": "create takes targets or filters, but not both",
+	} {
+		code, stdout, stderr := runLine(strings.Fields(line)...)
+		if code != 2 || stdout != "" || !strings.HasPrefix(stderr, "tuksnap: "+want) {
+			t.Errorf("%s: exit %d, stdout %q, stderr %q, want %q", line, code, stdout, stderr, want)
+		}
+		checkSpacing(t, line, stderr, false)
+	}
+
+	p := parseArgs(strings.Fields("list -n -r --names -H tank --type btrfs bf7/@home /mnt --type zfs pool -- --type"))
+	want := []target{{"tank", "all"}, {"bf7/@home", "btrfs"}, {"/mnt", "btrfs"}, {"pool", "zfs"}, {"--type", "zfs"}}
+	if p.err != nil || !p.dryRun || !p.recurse || !p.names || !p.noHeads || p.json || !reflect.DeepEqual(p.targets, want) {
+		t.Errorf("list: %+v", p)
+	}
+	if p := parseArgs([]string{"rollback", "tank@x", "--no-save-current"}); p.err != nil || !p.noSave {
+		t.Errorf("rollback: %+v", p)
+	}
+	if p := parseArgs([]string{"list", "--json"}); p.err != nil || !p.json {
+		t.Errorf("list --json: %+v", p)
 	}
 }

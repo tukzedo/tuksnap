@@ -214,15 +214,6 @@ fGlobFiles(){ ## OUT_ARRAY GLOB...
 	((hadNullglob)) || shopt -u nullglob
 }
 
-## On PATH, else GOBIN, GOPATH's bin, or ~/.go/bin, where this box's go tools are.
-fGoToolPath(){ local found="" dir="" goPath=""
-	found="$( command -v "$1" 2>/dev/null || true )"
-	goPath="$(go env GOPATH 2>/dev/null || true)"
-	for dir in "$(go env GOBIN 2>/dev/null || true)" "${goPath:+${goPath%%:*}/bin}" "${HOME}/.go/bin"; do
-		if [[ -z "${found}" && -n "${dir}" && -x "${dir}/$1" ]]; then found="${dir}/$1"; fi
-	done
-	echo "${found}"
-}
 fToolVersion(){
 	case "$1" in
 		shellcheck)   shellcheck --version 2>/dev/null | awk '$1=="version:"{print $2}' ;;
@@ -233,7 +224,7 @@ fToolVersion(){
 fStageLint(){
 	local mdFiles=() toolDrift=() toolSpec toolName toolWant toolPath toolHave
 	command -v go >/dev/null 2>&1 || fDie "go toolchain not installed"
-	## gofmt, go vet, and bash -n and shellcheck on every shell file.
+	## gofmt, go vet, golangci-lint, and bash -n and shellcheck on every shell file.
 	"${here}/lint.bash" || fDie "lint.bash findings"
 	toolPath="$(fGoToolPath staticcheck)"
 	if [[ -n "${toolPath}" ]]; then
@@ -363,7 +354,7 @@ fEcho_Clean "Repo root ...........: ${root}"
 fCpuPlan
 fEcho_Clean "Container ...........: none yet, everything runs on this box"
 fEcho_Clean "Remote sync .........: none yet"
-if ((doLint)); then fEcho_Clean "Lint ................: gofmt, go vet, shellcheck, test IDs  (+ staticcheck, markdownlint if installed)"
+if ((doLint)); then fEcho_Clean "Lint ................: gofmt, go vet, golangci-lint, shellcheck, test IDs  (+ staticcheck, markdownlint if installed)"
 else fEcho_Clean "Lint ................: $(fOffWhy lint)"; fi
 if ((doBuild)); then fEcho_Clean "Build ...............: ${GO_MODULE_DIR}/${EXE_NAME}, stamped with the commit time"
 else fEcho_Clean "Build ...............: $(fOffWhy build)"; fi
