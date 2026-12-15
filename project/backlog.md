@@ -123,6 +123,8 @@ Sorted per the notes in [Template](#template). A milestone is a Task, and its it
 		- A demo GIF of the CLI, with a plain script of what it shows.
 	- Note: Fuzzing, the leak checks, and golangci-lint have their own items: 2026121317563488, 2026121317563498, and 2026121408385724.
 	- Note: beta.1 needs the Linux x86_64 release build. The macOS and FreeBSD builds come with step 8 of the Plan in design.md.
+	- Progress log:
+		- 20261215: A plain run now dogfoods into `~/.local/bin/tuksnap_versions/`, with `dogfood_tuksnap` linked to the newest. The dogfood script is still to do.
 
 - design.md says a target is read as typed, but a path target is cleaned first
 	- ID: 2026121420140638
