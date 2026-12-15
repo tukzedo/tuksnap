@@ -10,7 +10,7 @@
 
 ##	- Purpose: Local CI/CD pipeline for tuksnap. Project settings live in config.bash.
 ##	- Steps (fail-fast, any error aborts before the next step):
-##	   lint, build, tests
+##	   lint, build, tests, dogfood
 ##	- Syntax:
 ##	  cicd/cicd.bash [options]
 ##	  Options:
@@ -21,7 +21,9 @@
 ##	   --no-lint           skip lint
 ##	   --no-build          skip the build
 ##	   --no-test           skip the tests
-##	   --quick             what fits in about 10 minutes; nothing here is slow yet, so the same as no flags
+##	   --no-dogfood        skip the dogfood step, which puts the build in ~/.local/bin/tuksnap_versions/
+##	                       and links ~/.local/bin/dogfood_tuksnap to it
+##	   --quick            what fits in about 10 minutes; nothing here is slow yet, so the same as no flags
 ##	   --long              everything; nothing here takes hours yet, so the same as no flags
 ##	       --slow          alias for --long
 ##	   --leakcheck         run every leak check (there are none yet; see the backlog)
@@ -87,7 +89,7 @@ fEcho(){       if [[ -n "$*"     ]]; then fEcho_Clean "[ $* ]"; else fEcho_Clean
 fEcho_Force(){ fEcho_ResetBlankCounter; fEcho "$*"; }
 __letterbox="•••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••"
 fSection(){ fCpuBudget; fEcho_Clean; fEcho_Clean "${__letterbox}"; fEcho "$*"; [[ "${stagePause:-0}" == 0 ]] || sleep "${stagePause}"; }
-declare -A stepTitle=([lint]="Lint" [build]="Build" [unit]="Tests")
+declare -A stepTitle=([lint]="Lint" [build]="Build" [unit]="Tests" [dogfood]="Dogfood")
 stepList=(); stepTotal=0; stepName=""; stepWhere=""
 fStepTime(){
 	if [[ "${EPOCHREALTIME:-}" =~ ^([0-9]+)[.,]([0-9]{2}) ]]; then printf '%(%Y%m%d-%H%M%S)T.%s' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}"
@@ -100,7 +102,7 @@ fStepEnd(){ [[ -n "${stepName}" ]] || return 0; fEcho "$(fStepTime): ${stepWhere
 fDie(){ { fEcho_Force "FAILED: $*"; } >&2; exit 1; }
 fUsage(){ fEcho_Clean "$*" >&2; exit 2; }
 
-assumeYes=0; quiet=0; leakOpt=""; doLint=1; doBuild=1; doTest=1; cliMessage=""
+assumeYes=0; quiet=0; leakOpt=""; doLint=1; doBuild=1; doTest=1; doDogfood=1; cliMessage=""
 gate=0; gateAreas=(); handsOff=""; aliasNote=""; keepTemp=0; listOnly=0; stageOpts=()
 while (($#)); do case "$1" in
 	-q|--quiet)               quiet=1; assumeYes=1; shift ;;
@@ -108,6 +110,7 @@ while (($#)); do case "$1" in
 	--no-lint)                doLint=0; stageOpts+=("$1"); shift ;;
 	--no-build)               doBuild=0; stageOpts+=("$1"); shift ;;
 	--no-test)                doTest=0; stageOpts+=("$1"); shift ;;
+	--no-dogfood)             doDogfood=0; stageOpts+=("$1"); shift ;;
 	--quick|--long|--slow)    stageOpts+=("$1"); shift ;;
 	--leakcheck|--no-leakcheck)
 		[[ -z "${leakOpt}" || "${leakOpt}" == "$1" ]] || fUsage "--leakcheck and --no-leakcheck are opposites; give one."
@@ -283,6 +286,35 @@ fUnitTests(){
 	fi
 	fTmpDone "${log:?}"
 }
+## The newest copy in versions folder $2, by name, since the stamp sorts. Empty when there's none.
+fDogfoodNewest(){ local -n newest_dfN="$1"; local hadNullglob=0 copies=()
+	shopt -q nullglob && hadNullglob=1; shopt -s nullglob
+	copies=("$2/${EXE_NAME}"_*.bin)
+	((hadNullglob)) || shopt -u nullglob
+	newest_dfN=""; ((! ${#copies[@]})) || newest_dfN="${copies[-1]}"
+}
+## A new copy per build, never an overwrite, so a running one is left alone. The same bytes as the newest copy aren't copied again.
+fDogfood(){
+	local src="${root}/${GO_MODULE_DIR}/${EXE_NAME}" base="" vdir="" link="" newest="" line=""
+	[[ -x "${src}" ]] || fDie "no build to dogfood at ${GO_MODULE_DIR}/${EXE_NAME}"
+	for base in "${DOGFOOD_DIRS[@]}"; do
+		vdir="${base}/${EXE_NAME}_versions"; link="${base}/${DOGFOOD_LINK}"
+		[[ ! -e "${link}" || -L "${link}" ]] || fDie "${link} is there and isn't a link, so it's left alone"
+		mkdir -p -- "${vdir}" || fDie "can't make ${vdir}"
+		fDogfoodNewest newest "${vdir}"
+		if [[ -n "${newest}" ]] && cmp -s -- "${src}" "${newest}"; then
+			fEcho_Clean "dogfood: ${newest##*/} is already this build"
+		else
+			install -m 755 -- "${src}" "${vdir}/${EXE_NAME}_${stamp}.bin" || fDie "can't copy the build to ${vdir}"
+			(export "${DOGFOOD_KEEP[@]}"; gfs_rotate "${vdir}" "${EXE_NAME}" bin) || fDie "can't rotate ${vdir}"
+			fDogfoodNewest newest "${vdir}"
+		fi
+		[[ -n "${newest}" ]] || fDie "nothing in ${vdir} after the copy"
+		ln -sfn -- "${newest}" "${link}" || fDie "can't link ${link}"
+		line="$("${link}" --version | head -n 1)" || fDie "the dogfood doesn't run: ${link} --version"
+		fEcho_Clean "dogfood: ${link} -> ${EXE_NAME}_versions/${newest##*/} (${line})"
+	done
+}
 fListTests(){
 	local title="$1" lines="" each=()
 	shift
@@ -302,12 +334,13 @@ fRunStep(){
 		lint)  fStageLint ;;
 		build) fNativeBuild ;;
 		unit)  fUnitTests ;;
+		dogfood) fDogfood ;;
 	esac
 	fStepEnd
 }
 fListStep(){
 	case "$1" in
-		lint|build) fEcho_Clean; fEcho_Clean "$(fStepOf "$1")  ${stepTitle[$1]}: no test IDs" ;;
+		lint|build|dogfood) fEcho_Clean; fEcho_Clean "$(fStepOf "$1")  ${stepTitle[$1]}: no test IDs" ;;
 		unit)       fListTests "$(fStepOf "$1")  ${stepTitle[$1]}" go ;;
 	esac
 }
@@ -340,6 +373,12 @@ fi
 ((! doLint))  || stepList+=(lint)
 ((! doBuild)) || stepList+=(build)
 ((! doTest))  || stepList+=(unit)
+## Only after this run's build, so an old one is never passed off as new.
+dogfoodOff=""
+if [[ -n "${handsOff}" ]]; then dogfoodOff="(${handsOff} never dogfoods)"
+elif ((! doDogfood)); then dogfoodOff="(skipped --no-dogfood)"
+elif ((! doBuild)); then dogfoodOff="(skipped, since --no-build leaves nothing new)"
+else stepList+=(dogfood); fi
 stepTotal="${#stepList[@]}"
 fOffWhy(){ echo "(skipped --no-$1)" ;}
 
@@ -362,7 +401,9 @@ if ((doTest)); then fEcho_Clean "Tests ...............: go test -race"
 else fEcho_Clean "Tests ...............: $(fOffWhy test)"; fi
 fEcho_Clean "Leak checks .........: none yet${leakOpt:+ (${leakOpt} has nothing to change)}"
 fEcho_Clean "Other hosts .........: none yet"
-fEcho_Clean "Dogfood + publish ...: none yet${cliMessage:+ (the message goes unused)}"
+if [[ -z "${dogfoodOff}" ]]; then fEcho_Clean "Dogfood .............: ${DOGFOOD_DIRS[*]/%//${DOGFOOD_LINK}}, linked to the newest in ${EXE_NAME}_versions/"
+else fEcho_Clean "Dogfood .............: ${dogfoodOff}"; fi
+fEcho_Clean "Publish .............: none yet${cliMessage:+ (the message goes unused)}"
 fEcho_Clean
 fEcho_Clean "Fail-fast: any error aborts before the next step."
 
@@ -389,3 +430,4 @@ fEcho_Clean
 
 ##	History:
 ##		- 2026-12-14: Created, trimmed from flisty's: the standard flags, step lines, temp folder, lint, build, and tests. No container, sync, dogfood, publish, fuzz, leak checks, or other hosts yet.
+##		- 2026-12-15: Dogfood step, into a GFS-rotated ~/.local/bin/tuksnap_versions/ with dogfood_tuksnap linked to the newest. --no-dogfood skips it.

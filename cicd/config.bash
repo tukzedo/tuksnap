@@ -96,7 +96,14 @@ MD_LINT_GLOBS=(
 ## Each run's output, GFS-rotated, for lint-report.bash.
 LINT_LOG_DIR="cicd/artifacts/lint"
 
+## Dogfood: the build goes into <dir>/tuksnap_versions/, GFS-rotated, with <dir>/dogfood_tuksnap linked to the newest. Not named tuksnap, since that's for the first release, in the system path. TUKSNAP_CICD_DOGFOOD_DIR moves it, for a test.
+DOGFOOD_DIRS=("${TUKSNAP_CICD_DOGFOOD_DIR:-${HOME}/.local/bin}")
+DOGFOOD_LINK="dogfood_tuksnap"
+## 10 at most: 5 recent, 2 daily, 1 weekly, 1 monthly, and the first.
+DOGFOOD_KEEP=(GFS_KEEP_FREQUENT=5 GFS_KEEP_HOURLY=0 GFS_KEEP_DAILY=2 GFS_KEEP_WEEKLY=1 GFS_KEEP_MONTHLY=1 GFS_KEEP_YEARLY=0)
+
 
 ##	History:
 ##		- 2026-12-14: Created, trimmed from flisty's. No dogfood, publish, or suite yet.
 ##		- 2026-12-14: fGoToolPath moved here from cicd.bash, so lint.bash finds golangci-lint the same way.
+##		- 2026-12-15: Dogfood folder, link name, and how many copies to keep.
