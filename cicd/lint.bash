@@ -74,4 +74,4 @@ printf 'lint: ok (%d shell files)\n' "${#files[@]}"
 ##		- 2026-12-12: Created.
 ##		- 2026-12-14: Takes the job count from config.bash, and runs at low priority. cicd.bash runs it as its lint step.
 ##		- 2026-12-14: Runs golangci-lint, and fails when it's missing.
-##		- 2026-12-14: Fails with both versions named when the golangci-lint found is another major version than the recorded one.
+##		- 2026-12-14: Fails with both versions named when the golangci-lint it finds has a different major version from the recorded one.

@@ -12,7 +12,7 @@ import (
 // One line of /proc/self/mountinfo. dev is the file system's major:minor, which every mount of one Btrfs shares, whatever its subvolume.
 type mount struct {
 	id       string
-	parent   string // the mount this one sits on, which tells what hides what
+	parent   string // the mount this one is mounted on, which tells what hides what
 	dev      string
 	root     string // what's mounted, as a path inside the file system
 	point    string

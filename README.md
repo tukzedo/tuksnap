@@ -127,7 +127,7 @@ GFS-rotated snapshots fit into an even more robust version of the old "Backups R
 tuksnap list tank --inc '*_zfs-auto-snap_*' --older-than 60d --exc '*keep*'
 ~~~
 
-They pick by name, with a wildcard or a regex, and by age or size. They're read left to right, and each one works on the list so far. `--inc` adds what matches and `--exc` removes it. An age or a size keeps only what matches, unless `--or` is in front, and then it adds. `[` and `]` work like parentheses. `--explain` prints each filter after what it does, so a delete can be checked before it runs.
+They pick by name, with a wildcard or a regex, and by age or size. They're read left to right, and each one works on the list so far. `--inc` adds what matches, while `--exc` removes it. An age or a size keeps only what matches, but with `--or` in front it adds what matches. `[` and `]` work like parentheses. `--explain` prints each filter after what it does, so a delete can be checked before it runs.
 
 ### Manual delete
 
@@ -137,7 +137,7 @@ They pick by name, with a wildcard or a regex, and by age or size. They're read 
 
 - Only `--yes` skips the question, and `--quiet` still asks.
 
-- `--dry-run` works on every command. It prints the `zfs` or `btrfs` commands instead of running them, or on `install` and `uninstall`, the crontab lines.
+- `--dry-run` works on every command. It prints the `zfs` or `btrfs` commands instead of running them. On `install` and `uninstall` it prints the crontab lines.
 
 ### Snapshot names
 

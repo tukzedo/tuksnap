@@ -197,7 +197,7 @@ func TestResolveTargets(t *testing.T) {
 		{"tank/home@?", `nothing is named "tank/home@?". A target is read as typed, so use --inc for a pattern`},
 		{"--type btrfs tank", `nothing is named "tank"`},
 		{"tank --type btrfs tank/home", `nothing is named "tank/home"`},
-		{"/tank/home/", `nothing is named "/tank/home/"`},
+		{"/tank/nope/", `nothing is named "/tank/nope/"`},
 		{"/dup", `"/dup" picks more than one: a/x, b/x, and c/x`},
 	} {
 		p := parseArgs(append([]string{"list"}, strings.Fields(c.line)...))
@@ -411,7 +411,7 @@ func TestPathlessPickedOnlyIfEverywhere(t *testing.T) {
 			t.Errorf("%q picks the snapshot without a path, but not wherever it's seen: %v", line[1:], in)
 		}
 	}
-	// The generator has to reach lines that pick it, and lines whose pick turns on the path.
+	// The generator has to make lines that pick it, and lines whose pick turns on the path.
 	if ran < 2000 || pathless < 200 || split < 200 {
 		t.Errorf("only %d lines ran, %d picked the snapshot without a path, and %d turned on its path", ran, pathless, split)
 	}

@@ -1,6 +1,6 @@
 package main
 
-// See Cron entry in design.md. uninstall finds the block by these 2 lines, so changing either one strands the blocks already installed.
+// See Cron entry in design.md. uninstall finds the block by these 2 lines, so changing either one means uninstall can't find the blocks already installed.
 const (
 	cronBegin = "# BEGIN tuksnap"
 	cronEnd   = "# END tuksnap"

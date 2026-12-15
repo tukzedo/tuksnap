@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"math/big"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -96,7 +97,7 @@ func pick(steps []filterStep, snaps []snapshot, now time.Time) ([]snapshot, erro
 	return out, nil
 }
 
-// A line starts empty, inside a bracket too. add tests what isn't in the list yet, and keep and remove test what is. scope is what the step holding a bracket tests, so a size inside one is no error on a snapshot an earlier step left out. nil is every snapshot. unknown is what a step couldn't test, a snapshot without a path under a path pattern. That step leaves it out, whatever it does, and to a step holding the bracket it's unknown too, so --not can't put it back. Only a later add that matches it brings it in. So a line never picks what it can't test, and an --exc path keeps what it was meant to while the dataset isn't mounted. See Filters in design.md.
+// A line starts empty, inside a bracket too. add tests what isn't in the list yet, and keep and remove test what is. scope is what the step containing a bracket tests, so a size inside one is no error on a snapshot an earlier step left out. nil is every snapshot. unknown is what a step couldn't test, a snapshot without a path under a path pattern. That step leaves it out, whatever it does, and to the step containing the bracket it's unknown too, so --not can't put it back. Only a later add that matches it brings it in. So a line never picks what it can't test, and an --exc path keeps what it was meant to while the dataset isn't mounted. See Filters in design.md.
 func applySteps(steps []pickStep, snaps []snapshot, scope []bool, now time.Time) (in, unknown []bool, err error) {
 	in = make([]bool, len(snaps))
 	unknown = make([]bool, len(snaps))
@@ -209,8 +210,13 @@ func joinAnd(names []string) string {
 func matchTarget(sets []dataset, snaps []snapshot, t target) (foundSets []dataset, foundSnaps []int) {
 	kindOK := func(fsType string) bool { return t.fsType == "all" || t.fsType == fsType }
 	isPath := strings.HasPrefix(t.name, "/")
+	// Tab completion types /tank/home/, and the kernel reads it as /tank/home. Still not a pattern, and errors quote it as typed.
+	where := t.name
+	if isPath {
+		where = filepath.Clean(where)
+	}
 	for _, d := range sets {
-		byPath := slices.Contains(d.paths, t.name)
+		byPath := slices.Contains(d.paths, where)
 		byName := d.name == t.name || (d.bare != "" && d.bare == t.name)
 		if kindOK(d.fsType) && ((isPath && byPath) || (!isPath && byName)) {
 			foundSets = append(foundSets, d)
@@ -218,7 +224,7 @@ func matchTarget(sets []dataset, snaps []snapshot, t target) (foundSets []datase
 	}
 	for i, s := range snaps {
 		byName := s.name == t.name || (s.bare != "" && s.bare == t.name)
-		if kindOK(s.fsType) && ((!isPath && byName) || (isPath && s.path == t.name)) {
+		if kindOK(s.fsType) && ((!isPath && byName) || (isPath && s.path == where)) {
 			foundSnaps = append(foundSnaps, i)
 		}
 	}
@@ -281,7 +287,7 @@ func setUnder(c, d dataset) bool {
 	return false
 }
 
-// Names alone can clash across 2 Btrfs file systems without labels. A dataset's name is unique on its own file system, but a snapshot's isn't, so snapshots are kept by their place in snaps.
+// Names alone can clash across 2 Btrfs file systems without labels. A dataset's name is unique on its own file system, but a snapshot's isn't, so snapshots are tracked by their place in snaps.
 func fsKey(fsID, name string) string { return fsID + "\x00" + name }
 
 // Each target names one dataset or snapshot, read as typed. -r takes in what's under each one. No target is every snapshot. A Btrfs snapshot belongs to the subvolume Btrfs recorded as its source, wherever it is. See Targets in design.md.

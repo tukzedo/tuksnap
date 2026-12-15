@@ -152,7 +152,7 @@ func parseZFSList(out string, loc *time.Location) ([]dataset, []snapshot, error)
 		}
 		source, _, ok := strings.Cut(f[0], "@")
 		if !ok {
-			return nil, nil, fmt.Errorf("a snapshot from zfs list has no @: %q", line)
+			return nil, nil, fmt.Errorf("a snapshot from zfs list doesn't have an @: %q", line)
 		}
 		snaps = append(snaps, snapshot{fsType: "zfs", name: f[0], source: source, created: time.Unix(created, 0).In(loc), size: size, held: refs > 0, cloned: f[5] != "-" && f[5] != ""})
 	}

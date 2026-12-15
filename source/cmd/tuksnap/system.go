@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-// What a run reads from the machine. Tests swap in one with stand-in commands, so nothing reaches the real zfs or btrfs.
+// What a run reads from the machine. Tests swap in one with stand-in commands, so the real zfs and btrfs never run.
 type system struct {
 	dirs      []string // where a command is looked for, in order
 	env       []string // added to each command's environment, after LC_ALL=C

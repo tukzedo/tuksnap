@@ -74,7 +74,7 @@ func TestFilterValues(t *testing.T) {
 	}
 }
 
-// [dgmhz] An age past what a time.Duration holds would wrap negative and pick every snapshot.
+// [dgmhz] An age past what a time.Duration can store would wrap negative and pick every snapshot.
 func TestAgeDuration(t *testing.T) {
 	for v, want := range map[string]time.Duration{
 		"0min":   0,

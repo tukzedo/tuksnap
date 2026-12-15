@@ -390,7 +390,7 @@ func TestBtrfsTargets(t *testing.T) {
 		{[]string{"/home/hidden"}, `nothing is named "/home/hidden"`},
 		{[]string{"/mnt/ro/vol/zp4"}, `nothing is named "/mnt/ro/vol/zp4"`},
 		{[]string{"--type", "zfs", "@home"}, `nothing is named "@home"`},
-		{[]string{"/mnt/my disk/@media/"}, `nothing is named "/mnt/my disk/@media/"`},
+		{[]string{"/mnt/my disk/@nope/"}, `nothing is named "/mnt/my disk/@nope/"`},
 	} {
 		code, stdout, stderr := s.run(append([]string{"list"}, c.args...)...)
 		if code != 2 || stdout != "" || stderr != "tuksnap: "+c.want+".\n\n" {
@@ -481,7 +481,7 @@ func TestBtrfsTargetEdges(t *testing.T) {
 	}
 }
 
-// [dgmmx] A path picks what's seen there, by which mount sits on which: a later mount on a parent hides a deeper one, and a Btrfs over a ZFS mount point takes the path.
+// [dgmmx] A path picks what's seen there, by which mount is on top of which: a later mount on a parent hides a deeper one, and a Btrfs over a ZFS mount point takes the path.
 func TestPathSeenThrough(t *testing.T) {
 	h1 := "0s7kf0g_20261101-010000_utcm0800_tuksnap_hourly"
 	s := btrfsStandin(t)
@@ -499,7 +499,7 @@ func TestPathSeenThrough(t *testing.T) {
 	}{
 		// /srv/a mounted after /srv/a/b, both on the root, so /srv/a/b is ext4 now.
 		{[]string{deep, `261 31 8:2 / /srv/a rw - ext4 /dev/sda2 rw`}, []string{"/srv/a/b"}, 2, `nothing is named "/srv/a/b"`},
-		// The other way round, /srv/a/b sits on /srv/a and shows.
+		// The other way round, /srv/a/b is mounted on /srv/a and shows.
 		{[]string{`261 31 8:2 / /srv/a rw - ext4 /dev/sda2 rw`, `260 261 0:60 /@data /srv/a/b rw - btrfs /dev/sdi rw,subvolid=600,subvol=/@data`}, []string{"/srv/a/b"}, 0, "bf9/@data@" + h1 + "\n"},
 		// mountinfo out of order doesn't change it.
 		{[]string{`261 31 8:2 / /srv/a rw - ext4 /dev/sda2 rw`, deep}, []string{"/srv/a/b"}, 2, `nothing is named "/srv/a/b"`},
@@ -1419,5 +1419,44 @@ func TestBtrfsQuotaSysfsEdges(t *testing.T) {
 	s.run("list", "--type", "btrfs")
 	if !slices.Contains(s.calls(), "btrfs quota rescan -s /mnt/bfs/bf7") {
 		t.Errorf("bf7's source link wasn't followed, calls:\n%s", strings.Join(s.calls(), "\n"))
+	}
+}
+
+// [dgmrr] A path target with a trailing or doubled slash picks what the clean path does, on list and create, and an error still quotes it as typed.
+func TestPathTargetCleaned(t *testing.T) {
+	s := btrfsStandin(t)
+	for _, c := range []struct {
+		args []string
+		code int
+		want string
+	}{
+		// tank has no snapshots, so a pick is a clean exit with nothing listed.
+		{[]string{"/tank/"}, 0, ""},
+		{[]string{"//tank"}, 0, ""},
+		{[]string{"/mnt/leg/"}, 0, "tank/legacy@b\n"},
+		{[]string{"/mnt//leg/."}, 0, "tank/legacy@b\n"},
+		{[]string{"/mnt/leg/.zfs/snapshot/b/"}, 0, "tank/legacy@b\n"},
+		{[]string{"/home//.snapshots/1/snapshot/"}, 0, "@home/.snapshots/1/snapshot\n"},
+		{[]string{"-r", "/home/.snapshots/1/snapshot//"}, 0, "@home/.snapshots/1/snapshot\n"},
+		{[]string{"/nowhere/"}, 2, `nothing is named "/nowhere/"`},
+		// A name isn't a path, so its slash stays.
+		{[]string{"tank/"}, 2, `nothing is named "tank/"`},
+	} {
+		code, stdout, stderr := s.run(append([]string{"list", "--names", "-H"}, c.args...)...)
+		got := stdout
+		if c.code != 0 {
+			got = strings.TrimSuffix(strings.TrimPrefix(stderr, "tuksnap: "), ".\n\n")
+		}
+		if code != c.code || got != c.want {
+			t.Errorf("%q: exit %d, stdout %q, stderr %q", c.args, code, stdout, stderr)
+		}
+	}
+	for _, p := range []string{"/tank/", "//tank", "/tank//"} {
+		if code, stdout, stderr := s.run("create", "-n", p); code != 0 || !strings.Contains(stdout, "zfs snapshot tank@") {
+			t.Errorf("create %s: exit %d, stdout %q, stderr %q", p, code, stdout, stderr)
+		}
+	}
+	if code, _, stderr := s.run("create", "-n", "/nowhere//"); code != 2 || !strings.Contains(stderr, `no ZFS dataset is mounted at "/nowhere//"`) {
+		t.Errorf("create /nowhere//: exit %d, stderr %q", code, stderr)
 	}
 }

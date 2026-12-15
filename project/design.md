@@ -97,7 +97,7 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 
 - Cron is the only scheduler that's assumed. The entry has to be one that every supported system's cron can read.
 
-- Cron runs a job with a short PATH, so the commands are also looked for in `/sbin`, `/usr/sbin`, and `/usr/local/sbin`. A PATH folder that isn't absolute is skipped, since it's unsafe when run as root.
+- Cron runs a job wiht a short PATH, so the commands are also looked for in `/sbin`, `/usr/sbin`, and `/usr/local/sbin`. A PATH folder that isn't absolute is skipped, since a relative one isn't safe when tuksnap runs as root.
 
 - The config file is shcl, as in the sister projects.
 
@@ -107,7 +107,7 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 
 - Snapshot counts get large. With the default plan a dataset has up to 85 automatic snapshots, so a pool with 50 datasets has over 4,000. A run has to list them in one call, rather than one call per dataset.
 
-- The file systems limit what's known about space. ZFS knows how much each snapshot uses alone. Btrfs only knows it with quotas turned on, and quotas slow some workloads down. Simple quotas don't help, since they count an extent against the subvolume that first wrote it, so a snapshot's own number says nothing about what deleting it frees.
+- The file systems limit what's known about space. ZFS knows how much each snapshot uses alone. Btrfs only knows it with quotas turned on, and quotas slow some workloads down. Simple quotas don't help. They count an extent against the subvolume that first wrote it, so a snapshot's own count doesn't show what deleting it would free.
 
 ## Requirements
 
@@ -146,7 +146,7 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 	- Subvolume IDs aren't names, since each file system numbers its own from 256.
 
 - A name that starts with `/` is a path. It picks the ZFS dataset or the Btrfs subvolume mounted there, or the Btrfs subvolume at that path.
-	- A dataset or subvolume that another mount hides isn't at that path, even where it's mounted. That's a later mount on the same point or on a folder above it. Its snapshots aren't at a path under it either.
+	- A dataset or subvolume isn't at its mount point when a later mount hides it, on the same point or on a folder above it. Its snapshots aren't at a path under it either.
 
 - A filter pattern follows the same rule. A wildcard pattern that starts with `/` is matched against paths, and any other against names.
 	- A regular expression is matched against names.
@@ -162,12 +162,12 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 - A target is only what it names. `-r` or `--recursive` also takes in what's under every target on the line. It goes with `create`, `list`, and `delete`.
 	- On ZFS that's the dataset's children. For a snapshot, it's the snapshot with the same name on each child, as `zfs destroy -r` takes it.
 	- On Btrfs it's the subvolumes inside it. In a flat layout, such as `@` and `@home` side by side, it's also the subvolumes mounted under its mount point, as fstab sets them up.
-	- For a Btrfs snapshot in bsnaps, it's the snapshot with the same name of each of those subvolumes. One outside bsnaps is only itself.
-	- For a Btrfs top level, it's every snapshot on the file system, those whose source is gone too, as `zfs list -r` on a pool lists all of it.
+	- For a Btrfs snapshot in bsnaps, it's the snapshot with the same name on each of those subvolumes. A snapshot outside bsnaps takes in only itself.
+	- For a Btrfs top level, it's every snapshot on the file system, including those whose source is gone, as `zfs list -r` on a pool lists every snapshot in it.
 	- `-r` without a target is an error on `create` and `delete`. `list -r` works on everything, as `zfs list -r` does.
 
 - An exact name or path that picks more than one thing is an error, which lists what it picked. A pattern can pick any number, of either kind.
-	- 2 Btrfs snapshots can share a name, such as one outside bsnaps at the top level named `@home@x`, and a bsnaps snapshot of `@home`. `list` shows both. The error gives each one's path where it has one, and a path target picks the one seen at that path.
+	- A Btrfs snapshot can share its name with another, such as a snapshot named `@home@x` outside bsnaps at the top level, and a bsnaps snapshot of `@home`. `list` shows both. The error gives each one's path where it has one, and a path target picks the one seen at that path.
 
 ### Common options
 
@@ -180,8 +180,8 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 - `--verbose` is the default level. `--vv` prints more, and `--quiet` prints only errors and questions.
 
 - `--dry-run` prints the `zfs` and `btrfs` commands it would run, and doesn't change anything. On `install` and `uninstall` it prints the crontab lines, as `Cron entry` says.
-	- On `create` it prints one `zfs snapshot` per pool, in the order the pools first appear, with `-r` when it's given. ZFS refuses one call that spans pools, so the targets in each pool are taken at the same moment, but 2 pools aren't. A target named twice, or under another one with `-r`, is left out, since that snapshot is already taken.
-	- `create` checks each target with one read-only `zfs list`. A full name over the 255 characters ZFS allows is an error, on each child `-r` takes in too.
+	- On `create` it prints one `zfs snapshot` per pool, in the order the pools first appear, with `-r` when it's given. ZFS refuses a call that spans pools. The targets in one pool are taken at the same moment, but those in 2 pools aren't. A target named twice, or under another one with `-r`, is left out, since that snapshot is already taken.
+	- `create` checks each target with one read-only `zfs list`. A full name over the 255 characters ZFS allows is an error. That goes for each child that `-r` takes in too.
 
 - `--config[=]FILE` reads another config file.
 
@@ -224,8 +224,8 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 	- On Btrfs it's `<label>/<subvolume>@<snapshot>` for a snapshot in the bsnaps layout, such as `bf7/@home@0s7kf0g_20261101-010000_utcm0800_tuksnap_hourly`. It's split at the last `@`. A snapshot anywhere else is `<label>/<its own path>`.
 		- A pattern is matched against the name as `list` prints it. That has the label, or the config's name, whenever the file system has one, so `*@home@*` picks an `@home` on any of them.
 	- Its path is under `.zfs/snapshot/` on ZFS, and the snapshot subvolume's path on Btrfs.
-		- It's a path where the snapshot can be seen through the mounts. A snapshot with none, since its dataset isn't mounted or a mount hides it everywhere, has no path, `null` in `--json`.
-		- A path pattern can't test a snapshot without a path, so the step leaves it out, whatever the step does. `--not` on a bracket around it doesn't put it back. Only a later step that adds it, such as an `--inc` that matches its name, brings it in. So `--exc '/tank/secure/*'` holds `tank/secure`'s snapshots back from a `delete` while it isn't mounted. It holds back every other snapshot without a path too, which `--exc 'tank/secure@*'` doesn't.
+		- It's a path where the snapshot can be seen through the mounts. A snapshot doesn't have a path when its dataset isn't mounted, or when a mount hides it everywhere. Its path is then `null` in `--json`.
+		- A path pattern can't test a snapshot that doesn't have a path, so a filter with one leaves that snapshot out, whether the filter adds, removes, or keeps. `--not` on a bracket around it doesn't put it back. Only a later filter that adds it can bring it back, such as an `--inc` that matches its name. So `--exc '/tank/secure/*'` stops a `delete` from taking `tank/secure`'s snapshots while that dataset isn't mounted. It also stops it from taking any other snapshot that doesn't have a path, which `--exc 'tank/secure@*'` doesn't do.
 
 - An escape in a wildcard pattern is written as in shcl, with a name between 2 `◉` marks, and the character it names is never a wildcard:
 	- `◉STAR◉` is a real `*`. The other names for a pattern are `◉QUESTION_MARK◉`, `◉LEFT_BRACKET◉`, `◉RIGHT_BRACKET◉`, and `◉BACKSLASH◉`, and `◉U+2A◉` names any character by its code.
@@ -258,8 +258,8 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 	]
 	~~~
 
-- A line that starts from everything prints that start as `add     --all`, so the list is all there. `--type` and `--match` are printed where they change, as `-i` is.
-	- A line without a filter prints `No filters.`, unless a `--type` limits it. Then it prints the start with its `--type`.
+- When a line starts from everything, `--explain` prints that start as `add     --all`, so every step is shown. `--type` and `--match` are printed where they change, as `-i` is.
+	- For a line without a filter it prints `No filters.`, unless a `--type` limits the line. Then it prints the start with its `--type`.
 
 - `--explain` works on `list`, `delete`, and `create`. `prune --explain` prints each of the config's prune rules the same way.
 
@@ -410,9 +410,9 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 	~~~
 
 	- The path is fixed, since `install.bash` always puts tuksnap in `/usr/local/sbin`, and cron's short PATH may not have it.
-	- `uninstall` finds the block by the 2 marker lines, so changing either one would strand the blocks already installed.
+	- `uninstall` finds the block by the 2 marker lines, so changing either one would mean `uninstall` can't find the blocks already installed.
 
-- `install --dry-run` prints that block, and `uninstall --dry-run` prints the 2 markers. Neither reads the crontab, since that needs root, so neither can say whether the block is there.
+- `install --dry-run` prints that block, and `uninstall --dry-run` prints the 2 markers. Neither one reads the crontab, since that needs root, so neither shows whether the block is already there.
 
 - `install` says so when it finds zfs-auto-snapshot's cron files, since both would then snapshot the same datasets.
 
@@ -464,7 +464,7 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 
 - On Btrfs, `list` and `delete` take any folder of snapshots, whatever layout it's in.
 	- Btrfs records which subvolume each snapshot was taken of, so a target picks its snapshots wherever they are. One whose source is gone, or wasn't recorded, is picked by its path only.
-	- A snapshot subvolume that's mounted is in use, such as a root that a rollback made from a snapshot. It's listed as a subvolume a target can name, rather than as a snapshot.
+	- A snapshot subvolume that's mounted is in use, such as a root made from a snapshot by a rollback. It's listed as a subvolume a target can name, rather than as a snapshot.
 
 - Snapper puts each snapshot in a numbered folder with an `info.xml` beside it. Deleting one cleanly means removing all of that, so Snapper's layout comes after version 1.
 
@@ -483,10 +483,10 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 	- Choosing columns, sort options, and tab-separated output aren't in version 1. A Btrfs path can have a tab in it, which JSON handles.
 	- The table's time is local, and its size is in IEC units with 3 significant figures, such as `1.23 GiB` or `512 B`. Picking nothing prints `No snapshots.`.
 		- A Btrfs snapshot made by a kernel too old to record the time has `-` for its time.
-		- A Btrfs snapshot's size is its qgroup's exclusive bytes, as a ZFS snapshot's is its `used`. `btrfs qgroup show` runs only when `btrfs quota status` says full quotas are on and up to date, and its numbers are used only when `btrfs quota rescan -s` says no rescan is running, both before it and after. A rescan on quotas that were up to date zeroes every count, and `quota status` doesn't show it. Without quotas, with simple quotas, or while quotas wait for a rescan or while one runs, the size isn't known. With a btrfs-progs too old for `quota status`, tuksnap reads what it would from the file system's `qgroups` folder in sysfs, found by the device the file system is mounted from. `list --dry-run` lists all 4 commands, in the order they run.
+		- A Btrfs snapshot's size is its qgroup's exclusive bytes, as a ZFS snapshot's is its `used`. `btrfs qgroup show` runs only when `btrfs quota status` says full quotas are on and up to date. Its numbers are used only when `btrfs quota rescan -s` says a rescan isn't running, both before it and after. A rescan on quotas that were up to date zeroes every count, and `quota status` doesn't show it. The size isn't known without quotas, with simple quotas, while quotas wait for a rescan, or while one runs. With a btrfs-progs too old for `quota status`, tuksnap reads the same state from the file system's `qgroups` folder in sysfs, found by the device the file system is mounted from. `list --dry-run` lists all 4 commands, in the order they run.
 	- `--json` gives each snapshot's `name`, `type`, `source`, `path`, `created`, `size`, `held`, and `cloned`. A field that isn't known is `null`.
 	- `list --dry-run` prints the read-only commands it would run, one a line, and runs none. A program that isn't installed is left out.
-	- A file system that can't be read gives a warning on stderr. The rest still prints, and the run exits 1, as `find` does with a folder it can't read.
+	- tuksnap warns on stderr about a file system it can't read. The rest still prints, and the run exits 1, as `find` does with a folder it can't read.
 
 - `--version` prints the program's name, version, and build number, then the copyright line:
 	- The build number is the minutes from 2000 to the commit's time, in lower-case Crockford base 32. It comes from the commit rather than the clock, so a rebuild of the same commit is the same.

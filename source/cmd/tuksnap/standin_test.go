@@ -16,7 +16,7 @@ var (
 	testZone = time.FixedZone("UTC-8", -8*3600)
 )
 
-// No test reaches the real zfs or btrfs, since the empty system finds no commands.
+// No test runs the real zfs or btrfs, since the empty system finds no commands.
 func TestMain(m *testing.M) {
 	newSystem = func() *system { return &system{now: testNow, loc: testZone} }
 	os.Exit(m.Run())
