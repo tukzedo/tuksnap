@@ -58,7 +58,7 @@ tuksnap takes file system snapshots on a schedule and prunes them on a grandfath
 ## Background
 
 - Today the job is split over several scripts, and each one does part of it:
-	- zfs-auto-snapshot makes and prunes ZFS snapshots. It needs a cron entry for each of its 5 labels, and every label takes its own snapshot. At midnight on the first of a month, a dataset gets 5 snapshots of the same moment.
+	- zfs-auto-snapshot makes and prunes ZFS snapshots. It needs a cron entry for each of its 5 labels, and it takes a separate snapshot for each label. At midnight on the first of a month, a dataset gets 5 snapshots of the same moment.
 	- The `x9zfs-snap-*` scripts list, create, destroy, and roll back ZFS snapshots by hand. `x9zfs-snap-destroy` has include and exclude filters that narrow the list one step at a time, and it shows the list before it deletes anything.
 	- `x9bsnaps_create` and `x9bsnaps_delete` do the same for Btrfs, in a folder layout called bsnaps. The delete script can only pick by age.
 	- `zfs-snap-rotate.bash` prunes one stream of snapshots by GFS rules. It only looks at names in its own form, so a snapshot named by hand is never touched.
