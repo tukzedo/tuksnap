@@ -13,6 +13,7 @@
 - [Introduction](#introduction)
 - [Issues](#issues)
 - [Template](#template)
+	- [Format](#format)
 
 <!-- /TOC -->
 
@@ -21,6 +22,1580 @@
 Pre-v1.0.0 backlog. After that, work moves to GitHub Issues.
 
 ## Issues
+
+Items are sorted as the notes in [Template](#template) say. A milestone is a Task, and its items point to it with Parent ID.
+
+- CICD reset: a pre-push hook that runs the merge gate on a push to main
+	- ID: 2026121415384152
+	- Type: Task
+	- Status: Queued
+	- Priority: High
+	- Opened: 20261214-153841
+	- Opened by: t00mietum
+	- Related IDs: 2026121414195899
+	- Version and build: v1.0.0-beta.1
+	- Requirements:
+		- This is from the 2026-10-24 CICD reset, which overrides any earlier decision that conflicts with it.
+		- Add a pre-push hook that runs `cicd/cicd.bash --merge-gate` on a push to `main`, but not on a push that changes only docs. List the docs paths in one place the hook reads.
+		- A push to `dev` has no gate.
+	- Note: This item was split from 2026121414195899, which closed once the flags were done.
+
+- CICD reset: containers
+	- ID: 2026121414195913
+	- Type: Task
+	- Status: Queued
+	- Priority: High
+	- Opened: 20261214-141959
+	- Opened by: t00mietum
+	- Version and build: v1.0.0-beta.1
+	- Requirements:
+		- This is from the 2026-10-24 CICD reset, which overrides any earlier decision that conflicts with it.
+		- Run lint, build, and test in a container. Build it from a pinned recipe in `cicd/container/`, and pin Go and the lint tools in it.
+		- Fall back to the host when docker is missing or the image can't be built, and say so in one line. `--no-container` keeps the run on the host.
+		- Give the container the run's CPU share and memory cap, and run the steps inside it at low priority.
+
+- CICD reset: container cleanup
+	- ID: 2026121414195926
+	- Type: Task
+	- Status: Queued
+	- Priority: High
+	- Opened: 20261214-141959
+	- Opened by: t00mietum
+	- Prereq IDs: 2026121414195913
+	- Version and build: v1.0.0-beta.1
+	- Requirements:
+		- This is from the 2026-10-24 CICD reset, which overrides any earlier decision that conflicts with it.
+		- Label every container, image, and volume the pipeline makes with the project and the run, and name containers after both.
+		- Remove the run's containers at the end of every run, even one that failed or was stopped. Remove the project's dangling images then too, and its image tags older than the newest 2.
+		- Don't touch anything without the project's label, and never prune the shared build cache.
+
+- CICD reset: other hosts and VMs
+	- ID: 2026121414195939
+	- Type: Task
+	- Status: Queued
+	- Priority: High
+	- Opened: 20261214-141959
+	- Opened by: t00mietum
+	- Version and build: v1.0.0-beta.1
+	- Requirements:
+		- This is from the 2026-10-24 CICD reset, which overrides any earlier decision that conflicts with it.
+		- Make the default run build for and test on each other OS once tuksnap supports it, and on Linux arm64. `--no-remote` skips those runs.
+		- Hold each box through the shared host lock while it's in use, and put a VM back the way it was found.
+		- Report a box that isn't there as a SKIP with a warning, rather than failing the run.
+	- Note: Until tuksnap touches the system, a cross-build and the tests are enough on each box.
+	- Note: For beta.1 this item needs only Linux arm64. The other OSes are added in step 7 of the Plan in design.md.
+
+- list reads a Btrfs file system through its first mount, even where a later mount hides it
+	- ID: 2026121420065356
+	- Type: Bug
+	- Status: Queued
+	- Severity: Avg
+	- Opened: 20261214-200653
+	- Opened by: t00mietum
+	- Related IDs: 2026121417594753, 2026121416544083
+	- Target OS: Linux
+	- Version and build: v1.0.0-alpha.1
+	- Steps to reproduce: Mount a Btrfs at /mnt/x and one of its subvolumes at /srv/data, then mount a second Btrfs at /mnt/x, and run tuksnap list.
+	- Incorrect behavior: All the btrfs calls for the first file system run on /mnt/x, which is now the second one. So the first one's snapshots are missing. The second one's are listed twice, so a target on them fails with an error that it picks more than one. With something other than Btrfs mounted on top, the first file system gets a warning and exit 1, even though it could be read through /srv/data.
+	- Expected behavior: Each file system is read through a mount where it's visible, and gets a warning only when it doesn't have one.
+	- Reproduced: 20261214, with the stand-in's mountinfo, on a2-1 at 1f4295b.
+	- Estimated effort: Low
+	- Target version: v1.0.0-alpha.2
+	- Origin: Confirmed. Commit 59790df added btrfsCommands on the first mount, and f007216 added the size calls the same way. The fix for hidden mounts in 2026121417594753 changed what a path picks, but not where the reads run. It's row F44 in the findings.
+	- Sweep: btrfsCommands and btrfsSizeCommands in btrfs.go, and the warnings in listBtrfs that name the first mount.
+	- Note: A fix could run the reads through the first mount whose mount point still shows that file system. That would also stop the reads from running on another file system. seenThrough already checks whether a mount point still shows a file system.
+
+- CICD reset: CICD process gaps
+	- ID: 2026121414195952
+	- Type: Task
+	- Status: Queued
+	- Priority: Avg
+	- Opened: 20261214-141959
+	- Opened by: t00mietum
+	- Version and build: v1.0.0-beta.1
+	- Requirements:
+		- This is from the 2026-10-24 CICD reset, which overrides any earlier decision that conflicts with it.
+		- Make a plain, `--quick`, or `--long` run sync from upstream first, and end with a publish stage that commits only the files the run changed.
+		- Add release builds for Linux, macOS, and FreeBSD, on x86_64 and arm64, with `.deb`, `.rpm`, and `.pkg` packages and a checksums file. Put the version in every file name, and say in README that the builds are reproducible.
+			- Name the bare binaries `tuksnap-<version>-<os>-<arch>` and the checksums file `tuksnap-<version>-sha256sums.txt`, since `install.bash` looks for those names. The OS part is `linux`, `macos`, `freebsd`, or `illumos`.
+		- Dogfood the native release build with a dogfood script like the other projects have.
+		- Add a profiling step that makes flame graphs and a short report, and that `--quick` skips.
+		- Run govulncheck in every full run.
+		- Make a demo GIF of the CLI, with a plain script of what it shows.
+	- Note: Fuzzing is in 2026121317563488, the leak checks are in 2026121317563498, and golangci-lint is in 2026121408385724.
+	- Note: For beta.1, the Linux x86_64 release build is needed. The macOS and FreeBSD builds are added in step 7 of the Plan in design.md.
+	- Progress log:
+		- 20261215: A plain run now dogfoods into `~/.local/bin/tuksnap_versions/`, and links `dogfood_tuksnap` to the newest build. The dogfood script is still to do.
+
+- design.md says a target is read as typed, but a path target is cleaned first
+	- ID: 2026121420140638
+	- Type: Task
+	- Status: Queued
+	- Priority: Low
+	- Opened: 20261214-201406
+	- Opened by: t00mietum
+	- Related IDs: 2026121420073337
+	- Version and build: v1.0.0-alpha.1
+	- Requirements: Make `Targets` in design.md say how a path target is compared. A trailing or doubled slash and a `.` are dropped, and a `..` removes the part before it as text, without following links. So /tank/x/.. picks /tank even where /tank/x doesn't exist. Make the line that says a target is read as typed say that it's about patterns.
+	- Estimated effort: Low
+	- Target version: v1.0.0-alpha.2
+	- Origin: Confirmed. On the test stand-in, list and create -n with /tank/x/.. both picked tank. Commit 561bfda added the cleaning in matchTarget and left design.md as it was. In the fix's backlog item, a note says the rule that a target is read as typed is about patterns, but design.md doesn't say so. It's item 1 of code review a2-2, and row F46 in the findings.
+	- Note: The call on `..` is recorded as a decision on 2026121420073337. This item is only to write it down in design.md, so taht a later reviewer doesn't take the cleaning for a break from the rule that a target is read as typed.
+
+- A name in the config for a Btrfs file system without a label
+	- ID: 2026121408494752
+	- Type: Enhancement
+	- Status: Queued
+	- Priority: Low
+	- Opened: 20261214-084947
+	- Opened by: t00mietum
+	- Related IDs: 2026121415292985
+	- Version and build: v1.0.0-beta.1
+	- Requirements:
+		- Let a `btrfs` target in the config name its file system, such as `root` for b23's unlabeled root, so its subvolumes get names like `root/@home`.
+		- Make the name work wherever a label does, in targets and filters.
+	- Progress log:
+		- 20261214: This item was narrowed from a short name for each subvolume, since `Targets` in design.md now gives a subvolume's name as `<label>/<subvolume path>`.
+		- 20261214: JC made the label optional when the path alone picks one subvolume, so this name is needed only where 2 file systems share a path. The rule for `list` is built in 2026121415292985.
+	- Needs more thought:
+		- A config name on a file system that has a label could be an error, or it could win over the label.
+		- I think a config name that's also a ZFS pool name should be an error when the config loads.
+
+- Add a leak and soak check
+	- ID: 2026121317563498
+	- Type: Task
+	- Status: Queued
+	- Priority: Low
+	- Opened: 20261213-175634
+	- Opened by: t00mietum
+	- Target OS: Linux
+	- Version and build: v1.0.0-beta.1
+	- Requirements: Add a check that runs the main path many times in one process, and compares heap and goroutine counts at the start and end, such as with goleak or runtime.MemStats. It's worth doing once tuksnap runs as a long job or touches the system.
+	- Estimated effort: Low
+	- Note: On 20261213 the checks job didn't have a leak checker to run, so it ran the binary in a loop instead.
+	- Progress log:
+		- 20261214: Every pipeline run has `go test -race` now. Still to add are goleak's check after each package's tests and a leak step in `cicd/cicd.bash`, which `--leakcheck` and `--no-leakcheck` turn on and off.
+
+- Add fuzz tests for argument and filter parsing
+	- ID: 2026121317563488
+	- Type: Task
+	- Status: Queued
+	- Priority: Low
+	- Opened: 20261213-175634
+	- Opened by: t00mietum
+	- Target OS: Linux
+	- Version and build: v1.0.0-beta.1
+	- Requirements: Add Go native fuzz tests over parseArgs and the filter parser. Make them check properties rather than outputs, such as that nothing panics, and that --explain output parses back to the same tree.
+	- Estimated effort: Low
+	- Note: On 20261213 the checks job didn't find any Fuzz tests to run.
+	- Progress log:
+		- 20261214: `cicd/cicd.bash` doesn't have a fuzz step yet. It still needs one, with a short run of each target, and a `fuzz` area for `--backlog-run-quick`.
+
+- CICD reset: macOS runner
+	- ID: 2026121414195965
+	- Type: Task
+	- Status: Queued
+	- Priority: Low
+	- Opened: 20261214-141959
+	- Opened by: t00mietum
+	- Version and build: v1.0.0-beta.1
+	- Requirements:
+		- This is from the 2026-10-24 CICD reset, which overrides any earlier decision that conflicts with it.
+		- Once tuksnap builds for macOS, add a small GitHub workflow on the free arm64 macOS runner that builds it, runs the tests, and tries the built program.
+	- Note: The repo is public, so the runner costs nothing.
+	- Note: As of 20261214, tuksnap builds for macOS on x86_64 and arm64, and `go vet` passes there.
+
+- A path target with a trailing slash doesn't pick anything
+	- ID: 2026121420073337
+	- Type: Bug
+	- Status: Done
+	- Severity: High
+	- Opened: 20261214-200733
+	- Opened by: t00mietum
+	- Related IDs: 2026121417594753
+	- Target OS: Linux
+	- Version and build: v1.0.0-alpha.1
+	- Steps to reproduce: With a ZFS dataset mounted at /tank/home, run tuksnap list /tank/home/ or tuksnap create -n /tank/home/. The shell's tab completion adds the slash.
+	- Incorrect behavior: list says nothing is named "/tank/home/", and create says no ZFS dataset is mounted there. /tank//home fails the same way. The same path without the slash works.
+	- Expected behavior: A path target is cleaned before it's compared, so /tank/home/ and /tank//home pick what /tank/home does.
+	- Reproduced: 20261214, with the stand-in on a2-1 at 1f4295b.
+	- Estimated effort: Low
+	- Target version: v1.0.0-alpha.1
+	- Origin: Confirmed. Path targets were added in be79b86 and compared as typed. Btrfs path targets were added the same way in 7f9dc89. The earlier rounds didn't catch it. It's row F45 in the findings.
+	- Sweep: matchTarget in pick.go, which both list and create use. An error that quotes the target can keep it as typed.
+	- Note: Under Targets in design.md, a target is read as typed. That rule is about patterns. A path target isn't a pattern, so cleaning it doesn't change the rule.
+	- Actual cause: `matchTarget` compared a path target as typed with the mount and snapshot paths. Those are always clean, so a trailing or doubled slash never matched.
+	- Actual fix: `matchTarget` runs a path target through `filepath.Clean` before comparing it, for datasets and snapshots. Errors still quote the target as typed. Row F45 in the findings is fixed.
+	- Decisions:
+		- A `..` is cleaned as text, as `filepath.Clean` does, rather than by following links. A path through a symlink never matched before either, since mount points are compared as text. If cleaning `..` as text is wrong, only the `Clean` call in `matchTarget` has to change.
+	- Swept: `matchTarget` is the only place a typed path is compared. Its callers are `resolveTargets` for `list` and `createDatasets` for `create`, and both pass it the raw target and quote `t.name` in errors. Filter path patterns stay as typed.
+	- Note: Asserts changed on 20261214. Test dgmmf `TestBtrfsTargets` had `/mnt/my disk/@media/`, and dgmjz `TestResolveTargets` had `/tank/home/`, as paths that don't pick anything. Both now use a path that doesn't have anything mounted on it. It's `/mnt/my disk/@nope/` in dgmmf and `/tank/nope/` in dgmjz. The error text is the same.
+	- Verified: 20261214. Test dgmrr fails on a2-2's `pick.go` for all 10 of its paths that should pick something, and passes with the fix. `cicd/cicd.bash --backlog-run-quick`, golangci-lint in its lint step, and the test ID check passed.
+	- Branch: a2-2-2026121420073337
+	- Commit: d981a58
+	- Test case: dgmrr `TestPathTargetCleaned`, plus dgmmf and dgmjz with changed asserts.
+	- Verified: 20261214, at the verify step. Test dgmrr fails on a2-2's `pick.go` with 10 lines of output, and passes on 561bfda. Tests dgmmf and dgmjz pass. Only `matchTarget` compares a typed path, since create and list both go through it. The quick gate, golangci-lint, and the test ID check passed.
+	- Note: On 20261214 the verify step passed, and it didn't file any new items.
+	- Acceptance signoff: Self-closed. Test dgmrr pins the fix. The fix is one `Clean` call. The decision on `..` is cheap to undo if it's wrong.
+	- Closed: 20261214-201200
+
+- A path where a Btrfs top level is mounted doesn't pick anything as a target
+	- ID: 2026121417542546
+	- Type: Bug
+	- Status: Done
+	- Severity: High
+	- Opened: 20261214-175425
+	- Opened by: t00mietum
+	- Related IDs: 2026121416544194
+	- Target OS: Linux
+	- Version and build: v1.0.0-alpha.1
+	- Steps to reproduce: Mount a Btrfs file system's top level, as with a plain mount of the disk, then run tuksnap list -r on its mount point.
+	- Incorrect behavior: The error says nothing is named there. The `btrfs subvolume list` command never prints the top level, so a target can't name it as a subvolume.
+	- Expected behavior: The path picks the top level, as Targets in design.md says for a subvolume that's mounted there, and -r takes in everything on that file system.
+	- Origin: It's row F22 in the findings. It was rated plausible from reading btrfsSnapshots. That function lists only what `btrfs subvolume list` prints.
+	- Needs more thought: The top level needs a name, such as the label alone.
+		- It's settled in Decisions below, with a `Check:` entry.
+	- Reproduced: 20261214, with the stand-in, on f74f045. Test dgmmy gives "nothing is named" for the mount point and the label, with and without `-r`.
+	- Actual cause: The top level is ID 5, and `btrfs subvolume list` never prints it. btrfsSnapshots created a dataset only for what that command prints.
+	- Actual fix: btrfsSnapshots adds the top level as a dataset. The top level is named by its label, and is read as mounted wherever a mount's root is `/`. A `-r` on it takes in every snapshot on that file system.
+	- Decisions:
+		- The top level is named by its label alone, such as `bf9`, as a ZFS pool's top dataset is named by the pool. The name `bf9/` reads like a typo for a path, and the form `bf9/<FS_TREE>` that btrfs-progs prints needs quotes in a shell. A label that's also a ZFS pool's name is now an error that lists both, until `--type` picks one. If the name is wrong, changing it takes one line in `btrfsSnapshots` and one in design.md.
+		- Without a label or a config name, the top level is picked only by a path where it's mounted.
+		- Without `-r`, the top level doesn't pick any snapshots. Btrfs doesn't list the top level's uuid, so a snapshot of it doesn't have a source tuksnap can read. A `-r` on it takes in every snapshot on the file system, including those whose source is gone, as `zfs list -r` on a pool does. If a `-r` on the top level shouldn't take in all of them, the change is to `wholeFS` in `resolveTargets`.
+		- A `-r` on a subvolume doesn't take in the top level, even when the top level is mounted under the subvolume's mount point. So `-r /` stays as it was, and doesn't pick the root file system's snapshots that don't have a source.
+		- `Targets` in design.md has 2 lines on the top level, and the help's TARGET line says "a Btrfs top level as LABEL". There's a `Check:` entry too.
+	- Note: An assert changed on 20261214. In test dgmkz, the list of what a target can name gained the 3 top levels. They're `""` and `bf7` without a mount point, and `bf9` at `/mnt/my disk`.
+	- Verified: 20261214. Test dgmmy fails on f74f045 and passes on 60f2a24. It also fails on its `-r /` case when the top level check is taken out of `-r`'s loop in `resolveTargets`. `cicd/cicd.bash --backlog-run-quick`, golangci-lint, the test ID check, and the markdown checks on design.md passed.
+	- Swept: setUnder, `-r`'s loop, and the output in resolveTargets. The snapshot `-r` loop never finds a top level as a source. matchTarget reads the top level by name and path, as it reads any subvolume. createDatasets reads only ZFS. The help's TARGET line and `Targets` in design.md were the only text on Btrfs names. README doesn't describe targets.
+	- Branch: a2-1-2026121417542546
+	- Commit: 0f3388e
+	- Test case: dgmmy `TestBtrfsTopLevel` and dgmn7 `TestTopLevelAndHiddenEdges`, plus dgmkz with its changed assert.
+	- Verified: 20261214, at the verify step. Test dgmn7 passes, but fails on f74f045. It adds cases for a bind of the top level and for a root file system that's mounted at its top level. In the second case, `-r /` takes in the whole root file system. Other new cases have a label that's also a ZFS pool's name, and 2 file systems without labels that share `@data`. In the last one, `-r` on one top level stays on its own file system. An empty target was already refused. The quick gate, golangci-lint, and the test ID check passed.
+	- Verified: 20261214, on vmDebARM64, with a labeled file system's top level mounted. `list` on the mount point and on the label each exit 0 without listing any snapshots. A `-r` on each lists all 7 snapshots on the file system, including the top level's own and one whose source was deleted. The top level's snapshot has a `null` source in `list --json`, even though `btrfs subvolume list -a -s -u -q` gives a parent uuid for it. That uuid doesn't match any of the listed subvolumes.
+	- Test environment: vmDebARM64, Debian 13 arm64, kernel 6.12.117, btrfs-progs 6.14 and 7.3, scratch loop-file Btrfs as root, built from 3aa94ef.
+	- Acceptance signoff: Self-closed, since the root run on a VM passed.
+	- Closed: 20261214-195713
+
+- Milestone - v1.0.0-alpha.1 part 2, the new syntax, list on ZFS and Btrfs, and a dry run of create, install, and uninstall
+	- ID: 2026121415292955
+	- Type: Task
+	- Status: Done
+	- Priority: High
+	- Opened: 20261214-152930
+	- Opened by: t00mietum
+	- Target OS: Linux
+	- Version and build: v1.0.0-alpha.1
+	- Requirements:
+		- The milestone is meant to be quick. It's step 1 of the Plan in design.md, with part 1.
+		- Every option that was settled on 20261214 parses as design.md says. That's built in 2026121408385232.
+		- `list` works on ZFS and Btrfs, with every filter and output option.
+		- `--dry-run` works on `create` with ZFS targets, and on `install` and `uninstall`.
+		- Any other command still says it isn't built yet, `--dry-run` or not.
+		- The small open bugs from part 1, and golangci-lint in the lint step, go in too.
+	- Note: 20261215: Part 1 was never published, so both parts go out together as v1.0.0-alpha.1.
+	- Progress log:
+		- 20261214: JC added Btrfs to `list`, and OK'd `list --dry-run` printing the commands without running them.
+	- Test case: Its children's: 2026121416203287: dgk6j TestExplain, with create --type zfs tank --explain, create tank --type zfs --explain, and a line with -i, --type, --match and 2 targets. They failed before the fix and pass after.; 2026121415292985: Its children's: 2026121416543232: dgmjr `TestListZFS`, dgmjs `TestListFormats`, dgmjt `TestListDryRun`, dgmjv `TestStandinRefusesWrites`, dgmjw `TestListWarnings`, dgmjx `TestSizeAndCommandText`, plus dgk64, dgk65, dgk66, dgk6a, dgk74, dgmhd, and dgk5x.; 2026121416543512: dgmjy `TestPickSteps`, dgmjz `TestResolveTargets`, dgmk0 `TestListTargetsAndFilters`, dgmk1 `TestSizeBytesExact`, dgmk5 `TestPickBracketSizeScope`, plus dgk74, dgk6a, and dgk5x.; 2026121416544083: dgmkz `TestListBtrfs`, dgmm0 `TestListBtrfsCommands`, dgmm1 `TestListBtrfsWarnings`, dgmm2 `TestParseBtrfsLines`, dgmm8 `TestListBtrfsNoTimeAndMounted`.; 2026121416544194: dgmmf `TestBtrfsTargets`, dgmmn `TestBtrfsTargetEdges`, plus dgmkz, dgmjz, and dgmk0, which still pass.; 2026121416544305: dgmp8 `TestBtrfsQuotaSizes`, dgmp9 `TestBtrfsQuotaWarnings`, dgmpa `TestParseQuotas`, dgmpf `TestBtrfsQuotaRescanRunning`, plus dgmkz, dgmm0, dgmm1 and dgmjv, which still pass.; 2026121419014208: dgmq8 `TestBtrfsQuotaRescanEnds`, plus dgmm0, dgmp8, dgmp9 and dgmpf.; 2026121415293015: dgmkd `TestSnapshotName`, dgmke `TestCreateDryRun`, dgmkf `TestCreateNotBuilt`, dgmkg `TestCreateNameLimits`, dgmkk `TestCreateOneCallPerPool`, plus dgmj8.; 2026121408385232: In the children, dgmh8, dgmhd and dgmhk with the tests they name.; 2026121317563477: dgmhs `TestWriteErrors`. It failed before the fix and passes after.; 2026121317491432: dgmhz TestAgeDuration, which walks every unit at its most and one past it, and dgk6g TestFilterValues, with 1000y, 293y, 3505mon, 15237w, and a 23-digit y added to the bad ages, and 293y and a hair over 292y for --newer-than. Both failed with the limit taken out.; 2026121408385724: None in the Go suite, since it's a lint step. The planted errcheck finding and the missing tool were each run against `lint.bash` and failed it.; 2026121415293045: dgmj4 `TestCronDryRun`, dgmj7 `TestCronBlockMatchesDesign`, dgmj8 `TestCronTextOnlyOnInstall`.; 2026121317435480: dgk66 TestParseErrors, dgk74 TestCommandArgs, and dgmhd TestCreateAndStart, with the -config, -description, -desc, and -json -names cases. They failed before the fix and pass after.; 2026121317492891: dgk6h TestFilterGrouping, whose stray ] cases still give the same error from line.; 2026121317492880: None here. The new error is tested with the start rule in 2026121408385232.; 2026121416295208: dgk6h TestFilterGrouping, dgmk5 TestPickBracketSizeScope, plus dgk65, dgk69 and dgk6p.; 2026121416405078: None, since it's a doc line, and README.md passed the markdown checks.; 2026121417103858: dgmpp TestLookSkipsRelativeDirs; 2026121417103870: dgmpq TestSortKeepsChildrenTogether; 2026121417103881: dgmk0 TestListTargetsAndFilters, dgmjt TestListDryRun, dgmm0 TestListBtrfsCommands; 2026121419384600: None in the Go suite, since it's a lint step. The stand-in v1 failed the old script and the new one named the versions.
+	- Closed: 20261214-195823
+
+- list works on ZFS and Btrfs
+	- ID: 2026121415292985
+	- Type: Feature
+	- Status: Done
+	- Priority: High
+	- Opened: 20261214-152930
+	- Opened by: t00mietum
+	- Parent ID: 2026121415292955
+	- Prereq IDs: 2026121408385232 2026121317491432
+	- Target OS: Linux
+	- Version and build: v1.0.0-alpha.1
+	- Requirements:
+		- A single `zfs list` call gets every ZFS snapshot, as `Constraints and assumptions` in design.md says.
+		- Btrfs snapshots are found on every mounted Btrfs file system, and named as `Targets` and `Filters` say. A snapshot in the bsnaps layout is named `<label>/<subvolume>@<snapshot>`, and one anywhere else is named `<label>/<its own path>`.
+			- A target picks its snapshots outside bsnaps too, by the source Btrfs records, as `Other snapshot tools` in design.md says.
+			- A Btrfs snapshot's size is `-` without quotas, and a size option there is an error, as `Filters` says.
+			- A target can leave off the label when the path alone picks one subvolume. A path on 2 file systems is an error that lists both, as `Targets` says.
+			- A file system without a label has its subvolumes named by path alone. A name for it in the config is item 2026121408494752.
+		- Targets, `-r`, `--type`, `--match`, and every filter pick from that list, read left to right as `Filters` says.
+		- The table, `--names`, `--json`, and `--no-headers` print as `Output` says.
+		- `list --dry-run` prints the `zfs` and `btrfs` commands and doesn't run them.
+		- Tests run against stand-in `zfs` and `btrfs` scripts, as `Testing` in design.md says.
+	- 20261214: Bug 2026121317491432 was added as a prereq, since list builds the age filter broken by that bug.
+	- Note: This item was split into 5 children. In order, they're ZFS with the runner and output in 2026121416543232, targets and filters in 2026121416543512, Btrfs listing in 2026121416544083, Btrfs targets in 2026121416544194, and Btrfs sizes from quotas in 2026121416544305. The first 2 closed without a VM. The Btrfs listing, the Btrfs targets, and the sizes waited for a run on a VM, which passed on 20261214.
+	- Decisions: 20261214: The code stays in package `main`, in new files by area, rather than in the `source/zfs/` and `source/btrfs/` packages listed under `Folder structure` in design.md. Moving the code into those packages is mechanical, so it's left for Plan step 2, when `create` and `delete` need it. If keeping it in `main` is wrong, undoing it is a file move.
+	- Test case: Its children's: 2026121416543232: dgmjr `TestListZFS`, dgmjs `TestListFormats`, dgmjt `TestListDryRun`, dgmjv `TestStandinRefusesWrites`, dgmjw `TestListWarnings`, dgmjx `TestSizeAndCommandText`, plus dgk64, dgk65, dgk66, dgk6a, dgk74, dgmhd, and dgk5x.; 2026121416543512: dgmjy `TestPickSteps`, dgmjz `TestResolveTargets`, dgmk0 `TestListTargetsAndFilters`, dgmk1 `TestSizeBytesExact`, dgmk5 `TestPickBracketSizeScope`, plus dgk74, dgk6a, and dgk5x.; 2026121416544083: dgmkz `TestListBtrfs`, dgmm0 `TestListBtrfsCommands`, dgmm1 `TestListBtrfsWarnings`, dgmm2 `TestParseBtrfsLines`, dgmm8 `TestListBtrfsNoTimeAndMounted`.; 2026121416544194: dgmmf `TestBtrfsTargets`, dgmmn `TestBtrfsTargetEdges`, plus dgmkz, dgmjz, and dgmk0, which still pass.; 2026121416544305: dgmp8 `TestBtrfsQuotaSizes`, dgmp9 `TestBtrfsQuotaWarnings`, dgmpa `TestParseQuotas`, dgmpf `TestBtrfsQuotaRescanRunning`, plus dgmkz, dgmm0, dgmm1 and dgmjv, which still pass.; 2026121419014208: dgmq8 `TestBtrfsQuotaRescanEnds`, plus dgmm0, dgmp8, dgmp9 and dgmpf.
+	- Closed: 20261214-195823
+
+- list on ZFS, with the command runner, the stand-ins, and the output formats
+	- ID: 2026121416543232
+	- Type: Feature
+	- Status: Done
+	- Priority: High
+	- Opened: 20261214-165432
+	- Opened by: t00mietum
+	- Parent ID: 2026121415292985
+	- Prereq IDs: 2026121408385232 2026121317491432
+	- Target OS: Linux
+	- Version and build: v1.0.0-alpha.1
+	- Requirements:
+		- `list` reads every ZFS snapshot in one `zfs list` call, through a command runner that looks only in PATH and the sbin folders.
+		- The table, `--names`, `--json`, and `-H` print as `Output` in design.md says. `list --dry-run` prints the commands and doesn't run any.
+		- Tests run against a stand-in script that's installed as `zfs` and `btrfs`. It refuses anything that writes, and a test can't run the real `zfs` and `btrfs`.
+	- Note: The plan is in design_2026121415292985.md, under child 1.
+	- Decisions:
+		- Until 2026121416543512, `list` with a target, or with a filter other than the start from everything, still says it isn't built yet. On its own, `--type` works, so `list --type btrfs` doesn't read anything for now.
+		- A failed `zfs list` gives a warning and exit 1, but the table is still printed. A missing `zfs` doesn't give a warning, since a box can have only Btrfs. The decisions on the table, the JSON, and the dry run are in design.md and a `Check:` entry. Changing any one of them means changing one function or constant in `listout.go`.
+		- The test ID check in `cicd/utility/test-id.bash` skips `TestMain`, since it's Go's setup hook rather than a test.
+	- Note: Asserts changed on 20261214. A passing `list` line now expects the list text from `emptyListText` in place of `notYetText`. The tests that changed are dgk64 for `{"list"}`, dgk65 for its `list` lines, dgk66 for its swallowed `--donate` branch, dgk6a for its passing lines, and dgk74 for `{"list"}`. In dgmhd, `list -r`, `list --names -H`, `list --json --no-headers`, and `list -n` changed. In dgk5x, `--verbose list` and `-config --about list` changed. A `list` line with a target or a filter still expects `notYetText`.
+	- Verified: 20261214. The quick run `cicd/cicd.bash --backlog-run-quick`, golangci-lint, and the markdown checks on design.md passed. Taking out the field count check in the `zfs list` parse turned a test red, and so did taking out the stand-in's one-argument limit on `btrfs filesystem label`. Tests also went red when the dry run called something, and when an empty `clones` field wasn't read as not cloned.
+	- Verified: 20261214, at the verify step. Tests dgmjr to dgmjx and the changed asserts pass, and the quick gate passed on bcad0e4. A build of 09d6782 was run read-only on this box, and it listed the same 3148 snapshots that zfs list -t snapshot gives. Each size, hold, and clone matched zfs list -p, and so did the counts for -r zf13/secure_common, a path target, and a snapshot target with -r.
+	- Swept: The tests were checked for every `run(` call that compared a `list` line with `notYetText`. `cron_test.go` expects `notYetText` only for `install` and `uninstall`.
+	- Branch: a2-1-2026121415292985
+	- Commit: 0f3388e
+	- Test case: dgmjr `TestListZFS`, dgmjs `TestListFormats`, dgmjt `TestListDryRun`, dgmjv `TestStandinRefusesWrites`, dgmjw `TestListWarnings`, dgmjx `TestSizeAndCommandText`, plus dgk64, dgk65, dgk66, dgk6a, dgk74, dgmhd, and dgk5x.
+	- Acceptance signoff: Self-closed, since every point of the plan for this part passed a check here. The formats and the warning are each cheap to change, and have a `Check:` entry.
+	- Note: Commit e2254d4 fixes row F8 in the findings, which was a negated condition in `checkDesc`.
+	- Closed: 20261214-170200
+
+- list targets and filters
+	- ID: 2026121416543512
+	- Type: Feature
+	- Status: Done
+	- Priority: High
+	- Opened: 20261214-165435
+	- Opened by: t00mietum
+	- Parent ID: 2026121415292985
+	- Prereq IDs: 2026121416543232
+	- Target OS: Linux
+	- Version and build: v1.0.0-alpha.1
+	- Requirements:
+		- The `list` command runs its filter steps over the snapshots in order, as `Filters` in design.md says, with ages from `ageDuration` and exact sizes.
+		- A size option that's tested on a snapshot whose size isn't known gives exit 2. The error gives the case for and against turning quotas on.
+		- Targets pick by name, snapshot name, or path, with `-r`, the `--inc` hint, and the error that lists what a target picked.
+		- On every target and filter, `--type` leaves out the other kind's listing.
+	- Note: The plan is in design_2026121415292985.md, under child 2.
+	- Note: On 20261214 the verify step failed on findings row F15, at P1. A bracket's steps tested every snapshot, even those the outer step left out. So --inc 'tank/*' [ --larger-than 1KB ] gave the error for an unknown size on a Btrfs snapshot that --inc 'tank/*' left out, but the same line without the bracket passed. That broke plan point 5. It couldn't happen until Btrfs was listed, since every ZFS size is known. Test dgmk5 TestPickBracketSizeScope fails on 09d6782. It passed with the rest of the suite once the snapshots tested by the outer step were passed to applySteps.
+	- Decisions:
+		- A `-r` on a snapshot target takes in the snapshot with the same name on each child dataset, as `zfs destroy -r` does. That rule has a line under `Targets` in design.md and a `Check:` entry. If the rule is wrong, changing it means changing one loop in `resolveTargets`.
+		- A filter's `--type` is tested before its `--not`, so `--all --type zfs --not --older-than 3d` drops every Btrfs snapshot, as the plan says.
+		- Only ZFS datasets are targets so far. Btrfs subvolumes are added in 2026121416544194.
+	- Note: Asserts changed on 20261214. In test dgk74, the passing `{"list", "tank", "pool", "/mnt/data"}` became `{"delete", "--all", "tank", "pool", "/mnt/data"}`, since a `list` target is now looked up. Test dgk6a expects exit 2 and one `nothing is named` line for a `list` line with a target. Test dgk5x's `list --inc-glob --version` and `list --exclude-r --donate` expect the empty list text in place of `notYetText`.
+	- Verified: 20261214. The quick run `cicd/cicd.bash --backlog-run-quick`, golangci-lint, and the markdown checks on design.md passed. A test went red when `--type` was tested inside `--not`, and when `add` tested what's already in the list. Tests also went red when the `/` after a parent's name in `-r` was taken out, and when a path target picked something that isn't mounted.
+	- Swept: Every `list` line in the tests with a target, by the failures dgk6a and dgk74 gave. `kindsNeeded` walks bracket steps too, which dgmk0 checks.
+	- Actual fix: 20261214. `applySteps` takes the snapshots tested by the step that contains a bracket, and the bracket's steps test only those. The first try pinned the order of steps on a flat line, in dgmjy, but there wasn't a test that put a size inside a bracket after a step that left a Btrfs snapshot out. Row F15 in the findings is fixed.
+		- Verified: 20261214. On 6223ade test dgmk5 passes, where it failed on 6c5c8f1. `cicd/cicd.bash --backlog-run-quick` and golangci-lint passed.
+		- Swept: `applySteps` is the only place a bracket's steps run, and it's called from `pick` and from itself. `kindsNeeded` and `explainText` walk brackets but don't test any snapshot.
+	- Branch: a2-1-2026121415292985
+	- Commit: 0f3388e
+	- Test case: dgmjy `TestPickSteps`, dgmjz `TestResolveTargets`, dgmk0 `TestListTargetsAndFilters`, dgmk1 `TestSizeBytesExact`, dgmk5 `TestPickBracketSizeScope`, plus dgk74, dgk6a, and dgk5x.
+	- Acceptance signoff: Self-closed, since the fix does what plan point 5 says, and test dgmk5 pins it. Every other part of this item passed the verify step.
+	- Closed: 20261214-171343
+
+- list on Btrfs, with the mounts and the snapshot names
+	- ID: 2026121416544083
+	- Type: Feature
+	- Status: Done
+	- Priority: High
+	- Opened: 20261214-165440
+	- Opened by: t00mietum
+	- Parent ID: 2026121415292985
+	- Prereq IDs: 2026121416543512
+	- Target OS: Linux
+	- Version and build: v1.0.0-alpha.1
+	- Note: The plan is in design_2026121415292985.md, under child 3.
+	- Decisions:
+		- Both `btrfs subvolume list` calls take `-a`, which the plan didn't have. Without it, btrfs-progs prints a path under the mounted subvolume from that subvolume rather than from the top, so the same snapshot can show up with 2 paths. With `-a` each path is from the top, and a `<FS_TREE>/` in front is dropped. If `-a` is wrong, taking it out means changing `btrfsCommands` and the fixtures.
+		- A snapshot subvolume that's mounted is read as a subvolume in use, and isn't listed. One example is a root that a rollback created from a snapshot. If that root were listed as a snapshot, a later delete could remove it. A read-only snapshot that's mounted so its files can be read is left out of the list too. `Other snapshot tools` in design.md has a line on skipping a mounted snapshot. If the skip is wrong, changing it means changing one check in `btrfsSnapshots`.
+		- A Btrfs snapshot without a recorded time shows as `-` in the table and `null` in JSON. An age filter reads it as older than any age, since only very old kernels didn't record the time. If reading it as older is wrong, changing it means changing one case in `matches` in `pick.go`.
+		- A ZFS `legacy` dataset gets its mount point from mountinfo, so its snapshots get a path, and a path target picks it on both `list` and `create`.
+	- Verified: 20261214. The quick run `cicd/cicd.bash --backlog-run-quick`, golangci-lint, and the markdown checks on design.md passed. A test went red when any one of 10 parts of the code was taken out. The first 4 are the recorded source, the folder fallback, the `<FS_TREE>/` strip, and the longest mount for bsnaps and for paths. Then there's the rule that the root's bsnaps is `/opt/bsnaps` alone, and the error on an unknown key. The last 4 are the mounted snapshot skip, the rule that only Btrfs mounts are read, the legacy mount point, and the rule that a failed file system still lets the others be listed.
+		- Verified: 20261214. A build was run read-only on this box, and it listed the same 3148 ZFS snapshots that `zfs list -t snapshot` gives. The run gave the `Operation not permitted` warning and exit 1 for both Btrfs file systems, since it wasn't run as root. `list -n` printed the 3 reads for `/` and `/mnt/bfs/bf7`.
+	- Swept: `listZFS` is called from `runList` and `runCreate`, and both get the legacy mount point. `listCommands` is the only place the dry run's commands are built. `matchTarget` reads the Btrfs subvolumes the same way it reads ZFS datasets, so a full name or a mount point works as a target now. The rest of the Btrfs target work is in 2026121416544194.
+	- Note: On 20261214, what `-a` prints was read from btrfs-progs' `cmds/subvolume-list.c`, and it wasn't run. With `-a` every path is from the top, and `<FS_TREE>/` is put in front of a path whose parent isn't the mounted subvolume. That agrees with the first Decision and with dgmkz's lines. The rest agrees too. That covers the key order, uuids padded to 36 characters, `-` for a snapshot without a recorded time, and leaving out deleted subvolumes.
+	- Verified: 20261214, at the verify step. Test dgmm8 passes. A snapshot without a time is older than any age. Only a snapshot that's mounted whole is left out of the list. Test dgmm8 fails with the mounted skip taken out. The quick gate and golangci-lint passed.
+	- Verified: 20261214, on vmDebARM64, on 2 labeled file systems with a flat layout. Between them they had bsnaps as a subvolume of its own, a subvolume named `@ti~lde`, a nested subvolume, a snapshot outside bsnaps, a top level snapshot, and one whose source was deleted. `list`, `list --json`, and `list --names` named all 8 snapshots as dgmkz expects, and the names matched what `btrfs subvolume list -a -s -u -q` gives. The snapshot of `@ti~lde` was named by its recorded source, and the nested one was named `tsA/@data/nested@...` from its `@data~nested` folder. The one whose source was deleted got its name from its folder, and the 2 outside bsnaps were named by their own paths. `list -n` printed the reads for both file systems.
+	- Note: On 20261214 the verify step passed. Item 2026121417462557 was filed then for a legacy dataset's path when mountinfo doesn't show it. That's findings row F20, at P2. Item 2026121417462568 was filed for design.md's delete warning on a mounted snapshot. That's row F21, at P3.
+	- Branch: a2-1-2026121416544083
+	- Commit: 0f3388e
+	- Test case: dgmkz `TestListBtrfs`, dgmm0 `TestListBtrfsCommands`, dgmm1 `TestListBtrfsWarnings`, dgmm2 `TestParseBtrfsLines`, dgmm8 `TestListBtrfsNoTimeAndMounted`.
+	- Test environment: vmDebARM64, Debian 13 arm64, kernel 6.12.117, btrfs-progs 6.14 and 7.3, scratch loop-file Btrfs as root, built from 3aa94ef.
+	- Acceptance signoff: Self-closed, since the root run on a VM passed.
+	- Closed: 20261214-195713
+
+- Btrfs targets in list: the label left off, paths, -r, and snapshots outside bsnaps
+	- ID: 2026121416544194
+	- Type: Feature
+	- Status: Done
+	- Priority: High
+	- Opened: 20261214-165441
+	- Opened by: t00mietum
+	- Parent ID: 2026121415292985
+	- Prereq IDs: 2026121416544083
+	- Target OS: Linux
+	- Version and build: v1.0.0-alpha.1
+	- Note: The plan is child 4 in design_2026121415292985.md. Findings F22 was filed as 2026121417542546, for a path where a Btrfs top level is mounted.
+	- Note: The plan's Needs row names `list -n`, but that's the dry run, which prints only the commands. So on 20261214, what each target picks was checked with plain `list` and with `--names`.
+	- Branch: a2-1-2026121416544194
+	- Commit: 0f3388e
+	- Test case: dgmmf `TestBtrfsTargets`, dgmmn `TestBtrfsTargetEdges`, plus dgmkz, dgmjz, and dgmk0, which still pass.
+	- Decisions:
+		- A path target picks what the mounts show at that path. It goes by the longest mount point that contains the path, and by the last of 2 mounts on the same point. So a subvolume that's hidden by another mount isn't picked at that path. A path through a bind mount of the file system picks the subvolume shown by the bind mount too. If that's wrong, the change is in `seenAt` in `btrfs.go`.
+		- `-r` on a Btrfs subvolume takes in the subvolumes inside it, and the ones that are seen under any of its paths on the same file system. So `-r /` takes in `@home` at `/home`, but not another file system that's mounted under `/`. If that's wrong, the change is in `setUnder` in `pick.go`.
+		- `-r` on a Btrfs snapshot in bsnaps takes in the snapshot of the same name from each subvolume under its source, as ZFS does. But `-r` on a snapshot outside bsnaps takes in only that snapshot. There's a line on the rule for a snapshot outside bsnaps under `Targets` in design.md, and a `Check:` entry. If the rule is wrong, the change is one loop in `resolveTargets`.
+		- A snapshot name can be given without the label too, as a subvolume's can. Picks are stored per file system, so when 2 file systems without labels share a subvolume name, their snapshots stay apart. A target already finds snapshots outside bsnaps by their recorded source. That was done in 2026121416544083, and test dgmmf now checks it.
+	- Verified: 20261214, `cicd/cicd.bash --backlog-run-quick`, golangci-lint, the test ID check, and the markdown checks on design.md passed. Test dgmmf failed when any one of 8 parts of the change was taken out. They're the subvolume name without the label, the snapshot name without the label, a path through the mounts, leaving out a hidden subvolume, the last mount on a shared point, `-r` over the mounts, the snapshot `-r`, and the keys per file system.
+	- Swept: `resolveTargets` and `createDatasets` are the only callers of `matchTarget`. `create` reads only ZFS datasets, so its picks don't change. `resolveTargets` is called from `runList` and from test dgmjz. The only text on Btrfs target names was the help's TARGET line and `Targets` in design.md. README doesn't describe targets.
+	- Verified: 20261214, at the verify step. Test dgmmn passes. It has a case for a path to a snapshot through the mounts, and one where `-r` on a root bsnaps snapshot takes in `@home`'s snapshot through the mount. It also has a case for a subvolume with the same name as a ZFS pool, and one for `create -n` on that pool. The shared name is an error until `--type` picks one. Test dgmmn fails on a2-1. It also fails with the mounts left out of `setUnder` or of the snapshot `-r`. The quick gate and golangci-lint passed.
+	- Verified: 20261214, on vmDebARM64, with `@home` mounted under `@data`'s mount point, and with a second file system that has its own `@data`. A target of `@home` without its label picked its bsnaps snapshot and `@home@x`. `@data` and `@data@<snapshot>` each gave the error for a shared name, which lists the match on each file system. Picks through the mounts worked for `@home`'s mount point, for `@data` and its nested subvolume through the top level's mount and through `@data`'s, and for a bsnaps snapshot's path. A path target to a plain folder inside `@data` didn't pick anything, as `Targets` says. `-r` on `@data`'s mount took in the nested subvolume and `@home`. `-r` on `@data`'s bsnaps snapshot took in the snapshots of both with the same name. `-r` on `@home@x` took in only `@home@x`. The box's `/` is ext4, so `-r /` there says nothing is named `/`. So the rule that `-r` takes in the subvolumes seen under its paths was checked with `-r` on `@data`'s mount instead.
+	- Note: On 20261214, the verify step passed. Item 2026121417594753 was filed for a path that a later mount hides, from findings F23 and F24 at P2. Item 2026121417594764 was filed for `-r` on a snapshot outside bsnaps that has the same name as one in bsnaps, from F25 at P2.
+	- Test environment: vmDebARM64, Debian 13 arm64, kernel 6.12.117, btrfs-progs 6.14 and 7.3, scratch loop-file Btrfs as root, built from 3aa94ef.
+	- Acceptance signoff: Self-closed, since the root run on a VM passed.
+	- Closed: 20261214-195713
+
+- create --dry-run on ZFS
+	- ID: 2026121415293015
+	- Type: Feature
+	- Status: Done
+	- Priority: High
+	- Opened: 20261214-152930
+	- Opened by: t00mietum
+	- Parent ID: 2026121415292955
+	- Prereq IDs: 2026121416543232 2026121416543512
+	- Target OS: Linux
+	- Version and build: v1.0.0-alpha.1
+	- Requirements:
+		- `create --dry-run` with targets prints the `zfs snapshot` command it would run, with `-r` when it's given.
+		- The name follows `Snapshot names` in design.md. Without `--desc`, it ends at the offset.
+		- A single read-only `zfs list` call checks that each target is a ZFS dataset. A target that isn't one is an error, and the error says Btrfs and paths aren't built yet.
+		- `create --dry-run` with name filters in place of targets says it isn't built yet.
+		- `create` without `--dry-run` still says it isn't built yet.
+	- 20261214: The `list` item was added as a prereq, since `create` reuses the command runner added in it.
+	- 20261214: The prereq was narrowed to list's ZFS and filter children, since `create` reuses only their code.
+	- Decisions:
+		- There's a `zfs snapshot` call for each pool, in the order the pools first appear, since ZFS refuses a call that spans pools. Each pool's targets share a call, so they're taken at the same moment, but 2 pools aren't. When there are several calls, they're printed under `Would run these commands, one per pool:`. A target that's named twice, or that's under another one with `-r`, is left out. A call per target was turned down, since it isn't atomic within a pool. If that's wrong, the change is in `createCommands` in `create.go`.
+		- A path works where a ZFS dataset is mounted there, as `Targets` says, so only Btrfs and other paths get the error that says they aren't built. Refusing every path was turned down, since `list` takes them. The check is one case in `createDatasets`.
+		- `create` exits 2 on a snapshot target. It does the same on a full name longer than ZFS's limit of 255 characters, and that limit is checked on each child taken in by `-r` too. It exits 1 on a failed `zfs list`, or on a clock before 2000. `create` reuses the `zfs list` call from `list`, which lists snapshots as well as datasets. So a target can name a snapshot, and a snapshot target gets its own error.
+		- With name filters and `-n`, `create` prints the text that says it isn't built yet, as the other commands do.
+		- The calls above have 2 lines under `Common options` in design.md, and a `Check:` entry. Each is cheap to change before a release.
+	- Note: On 20261214, an assert was changed. Test dgmj8's `create` line went from `create -n tank` to `create -n --all`, since a ZFS target is now looked up, and the empty system doesn't have any.
+	- Verified: 20261214, `cicd/cicd.bash --backlog-run-quick`, golangci-lint, and the markdown checks on design.md passed. A test failed when any one of 8 parts of the change was taken out. They're dropping a target that's named twice or that's under another one with `-r`, and the length check on each target and on each child under `-r`. The rest are the error for a snapshot target, the `--type btrfs` error, the check for a clock before 2000, the offset's sign, the `--dry-run` gate, and the call from `runOn`. A build that was run read-only on b23 printed the command for `zf10`, for `-r zf10 zf13/secure_common /mnt/zfs/zf10`, and the errors for a missing name and for `/`. Afterward, `zfs list` didn't show any new snapshot.
+	- Swept: `resolveTargets` and `createDatasets` both read a target through `matchTarget`, so list and create pick the same way. `runOn` sends only `create` to `runCreate`, and `p.dryRun` is read only there and for `list`, `install`, and `uninstall`.
+	- Branch: a2-1-2026121415293015
+	- Commit: 0f3388e
+	- Test case: dgmkd `TestSnapshotName`, dgmke `TestCreateDryRun`, dgmkf `TestCreateNotBuilt`, dgmkg `TestCreateNameLimits`, dgmkk `TestCreateOneCallPerPool`, plus dgmj8.
+	- Note: On 20261214, the verify step failed on findings row F19, at P1. ZFS accepts a single `zfs snapshot` call only when every name is in the same pool. When the names are in more than one pool, it refuses the call with EXDEV, which `zfs` reports as "multiple snapshots of same fs not allowed". So `create -n zf10 zf13` printed a command that would fail, and so did the run on b23 with `zf10` and `zf13/secure_common`. The first Decision and the `--dry-run` line under `Common options` in design.md also said one call covered every target. Test dgmkk fails on 62f685d. It passed with the rest of the suite after a trial change that built a `zfs snapshot` call for each pool, in the order the pools first appear.
+		- Verified: 20261214, the name matches every example in `Snapshot names`, and a live one too. The gate fails only on test dgmkk, and golangci-lint doesn't report anything.
+	- Actual fix: 20261214, `createCommands` groups the targets by pool, with a `zfs snapshot` call for each pool. It does that after the duplicates and the targets under `-r` are dropped. On the first try, a single call was taken to be atomic across pools, which ZFS doesn't allow. Findings F19 is fixed.
+		- Verified: 20261214, test dgmkk fails on 62f685d's `create.go` and passes on 3b471fd. It has a new case that checks the exact output for the pool order and the header. `cicd/cicd.bash --backlog-run-quick`, golangci-lint, and the markdown check on design.md passed.
+		- Swept: `createCommands` is the only place a `zfs snapshot` is built, and it's called only from `runCreate`. The first Decision, design.md's `--dry-run` line under `Common options`, and the `Check:` entry now say one call per pool. README and the help don't describe the call.
+		- Verified: 20261214, at the verify step. Test dgmkk fails on 20142ad's `create.go` and passes on 3b471fd. It has 2 new cases for pools whose names share a prefix, with and without `-r`. They pass, but they failed when the pools were grouped by name prefix, or when `-r` dropped `tank2` as if it were under `tank`. A build that was run read-only on b23 printed one call per pool for `zf10 zf13/secure_common /mnt/zfs/zf10` and for `-r zf13 zf10 zf13/secure_common`. Afterward, `zfs list` showed the same 3148 snapshots. The quick gate and golangci-lint passed.
+	- Acceptance signoff: Self-closed, since test dgmkk pins the fix. The output wording is cheap to change, and it has a `Check:` entry.
+	- Closed: 20261214-172614
+
+- Filters read in order, create takes name filters, and Btrfs names take the label
+	- ID: 2026121408385232
+	- Type: Enhancement
+	- Status: Done
+	- Priority: High
+	- Opened: 20261214-083852
+	- Opened by: t00mietum
+	- Parent ID: 2026121415292955
+	- Version and build: v1.0.0-alpha.1
+	- Requirements:
+		- `create --desc[ription][=]TEXT` stays, and `create` takes any number of targets, as design.md says now.
+		- `create` can take name filters in place of targets, and snapshots every dataset or subvolume they pick.
+		- Targets and filters on one `create` are an error.
+		- Filters follow `Filters` in design.md, as it was rewritten on 20261214. They're read left to right. `--inc` adds, and `--exc` removes. `--widen` and groups are gone. `--explain` prints one line per filter.
+		- Targets follow the new `Targets` section in design.md. A Btrfs target is `<label>/<subvolume path>`, or the path alone where that picks one subvolume. A path starts with `/`. `--type` and `--match` apply to targets. In this item, targets are only parsed and checked against each other. `list` and `create --dry-run` look them up on the system, in their own items.
+		- Update the help text in `text.go`, README's filter paragraph, and the tests that use the old rules.
+		- Some options and rules were added to design.md on 20261214. `-n` is short for `--dry-run`, and `-r` and `--recursive` go on `create`, `list`, and `delete`. `-o` and `-a` are short for `--or` and `--and`, and `--not --or` is an error. `rollback` takes `--no-save-current`, and `create` and `prune` take `--explain`. The error for a size option where the size isn't known can only be given once the system is read, so it's added with `list`, in 2026121415292985.
+		- More rules were added to design.md later on 20261214. `--match path` covers wildcards too, and a target is read as typed. A Btrfs snapshot is named `<label>/<subvolume>@<snapshot>`, and a new description can't have a `:`. `list` takes `--names`, `--json`, and `--no-headers`. `--or --inc` and `--and --inc` are also allowed after a line that started from everything, where a bare `--inc` is an error. A prune rule in the config is one string. It's left for a later step, with the config.
+		- `--all` means `--inc '*'`. `delete` and `create` without a target have to start with an `--inc`, an `--all`, or a bracket that starts with one.
+			- The error names those 3 starts. It doesn't say the check stops a delete of every snapshot, since `--all` is meant to pick every snapshot. This requirement replaces Bug 2026121317492880.
+	- Progress log:
+		- 20261214: JC went back to `--desc`, so `create` takes several targets, as in `create --desc pre-install zf10 zf13 /mnt/bfs/bf7 /`.
+		- 20261214: JC settled these parts of the filter rework. `--widen` goes. `--not` and `--or` stay. `--or --exc` is an error. Filters never start from everything, so the first one is an `--inc`, for flisty too.
+		- 20261214: I rewrote design.md with JC's calls. In it, tuksnap starts from `--inc '*'` when the first filter isn't an `--inc`, and the Btrfs label is required, per JC. My own calls were to drop Btrfs IDs and `--xdev`, to add `--match name|path`, and to make an exact name that picks 2 things an error.
+		- 20261214: JC OK'd `-n`, an explicit flag for what's under a target, `-o` and `-a`, `--or --not` as the only order, `--no-save-current`, and an error for a size option where the size isn't known. It was my call that `-r` applies to the whole line, and that it's only on `create`, `list`, and `delete`.
+		- 20261214: JC OK'd the rest as proposed, with 2 changes. `:` is refused only in a new description, and `list` shows its header unless `--no-headers` is given. JC wants a prune rule written as command line arguments in one string. Adding `-H` and allowing `--or --inc` were my calls.
+		- 20261214: JC OK'd `-H`, `--or --inc`, and a prune rule with targets. There's no `--widen` or `--narrow`. JC set the start rule. Anything that changes data and has no target has to say its start, and `--all` was his idea.
+		- 20261214: The design.md in flisty got the same filter rules, now that they're settled.
+	- Decisions: Targets and filters together on one `create` are an error, since an error can be allowed later and a meaning can't be changed. Only the name filters work on `create`, since age and size describe snapshots. (20261214)
+	- Note: This item was split into 2 children. The filters are in 2026121416042600, which was done after one retry. The `create` changes, the start rule, and the other new options are in 2026121416042611, which is done.
+	- Note: The progress log line that says the Btrfs label is required is stale. In dfd4911, the label became optional where the path alone picks one subvolume.
+	- Branch: a2-1-2026121408385232
+	- Commit: 0f3388e
+	- Test case: dgmh8, dgmhd, and dgmhk, plus the other tests named in the children's `Test case` rows.
+	- Acceptance signoff: Self-closed, since both children are done.
+	- Closed: 20261214-162259
+
+- Filters read in order, with --all, -o, -a, --type and --match
+	- ID: 2026121416042600
+	- Type: Enhancement
+	- Status: Done
+	- Priority: High
+	- Opened: 20261214-160426
+	- Opened by: t00mietum
+	- Parent ID: 2026121408385232
+	- Target OS: Linux
+	- Version and build: v1.0.0-alpha.1
+	- Requirements:
+		- This item is the filter part of 2026121408385232. Filters are read left to right, as `Filters` in design.md says. They're a flat list of steps that each add, keep, or remove.
+		- `--widen` and groups go. `--all`, `-o`, `-a`, `--type`, and `--match` are taken.
+		- `--explain` prints one line per filter, indented under brackets.
+		- The filter part of the help changes to match.
+	- Decisions:
+		- It's an error to put a mode such as `-i` or `--type` between `--or`, `--and`, or `--not` and its filter. It's also an error to put `--or` or `--and` first on a line. The rule is cheap to change, since it's one check in `step`.
+		- `--all` isn't a pattern, so `-i` and `--match` don't apply to it, and `--explain` doesn't print them before it.
+		- `--explain` on a line with only `--type zfs` prints `add     --type zfs --all` rather than `No filters.`, so the text reads back as the same steps. That's different from the plan's wording. If that's wrong, the change is one condition in `explainText`.
+		- `picksSnapshots` was added in this item rather than in 2026121416042611, since `--type` takes a value and `--all` doesn't, and the old check went by the value. The "never takes every snapshot" clause was dropped from the delete error for the same reason.
+	- Note: On 20261214, asserts were changed, since `--widen` and groups were removed.
+		- Tests dgk6h, dgk6j, and dgk6p were rewritten for filters that are read in order. Their `--widen` and group cases and the old grouping text are gone. The `--explain` example in design.md is still checked word for word.
+		- Test dgk65's grouping line had `--or --not --inc y`, `--and [`, and `--widen --exc z`. It now has `--or --not --older-than 1d`, `--or [`, and `-o --older-than 1d --exc z`, plus `-a --all`, `--type zfs`, and `--match path`.
+		- Test dgk69's `around` no longer has `widen`, and its `--not` goes before `--older-than 1d` in place of `--inc b`. `sampleValue` gives `zfs` for `--type` and `path` for `--match`.
+		- Test dgk74's `delete --not --exc-r x` became `delete --exc-r x`, since `--not --exc` is now an error.
+		- Test dgk7e sorts the options by its own list of the ones that pick snapshots. It used to go by whether an option takes a value.
+		- Test dgk6a reads `p.steps` in place of `p.tree`. Test dgk5y has `--all` in place of `--widen`.
+	- Branch: a2-1-2026121408385232
+	- Commit: 0f3388e
+	- Test case: dgmh8 `TestFilterActions`, dgk6h `TestFilterGrouping`, dgk6j `TestExplain`, dgk6p `TestExplainRoundTrip`, dgmhk `TestMatchPathCoversRegex`, plus dgk65, dgk69, dgk6a, dgk74, dgk7e, and dgk5y.
+	- Verified: 20261214, `cicd/cicd.bash --backlog-run-quick` and staticcheck passed. The new and changed tests failed when any one of 9 parts of the change was taken out. They're the check on a bare `--inc` after a start from everything, and the rule that `--and --inc` keeps what matches. They also include the rule that an age after `--or` adds what it matches, and the checks on `--not --or`, on `--or --exc`, and on how a bracket starts. The rest are `--type` and `--match` in `--explain`, the `--type` taken by the implicit `--all` at the start of a line, and the rule that counts `--type` as an option that picks.
+	- Swept: `filterExpr`, `filterItem`, `p.tree`, and `--widen` are gone from the code, the help, and README. There's one history line left in design.md. `buildFilters` is called only from `parseArgs`, and `explainText` only from `run` and the tests.
+	- Note: On 20261214, the verify step failed on findings row F9, at P1. `--match path` applied only to wildcards, but `Targets` in design.md says every pattern after `--match path` matches paths, and the requirement says "for wildcards too". A regex under `--match path` lost the path match in its step and in `--explain`, and the help's `--match` line said "wildcard patterns". Test dgmhk fails on 6665e89. Test dgk6h's `exc-regex c` step asserted that `matchPath` was false, but the fix makes it true. The Decisions line that says `--match` doesn't apply to `--all` is still right.
+	- Actual fix: 20261214, `--match path` now applies to every pattern, including regexes, in `step` and in `--explain`. On the first try, "for wildcards too" was read as wildcards only. The help's `--match` line and the `matchPath` comment now say "patterns". But the leading `/` rule in the help is still for wildcards only, as it is in design.md.
+		- Changed assert: In dgk6h `TestFilterGrouping`, `matchPath` for the `exc-regex c` step under `--match path` went from false to true.
+		- Verified: 20261214, test dgmhk passes on d58770d, but it failed on 6665e89. `cicd/cicd.bash --backlog-run-quick` and staticcheck passed.
+		- Swept: `matchPath` is set only in `step` and printed only in `explainSteps`, and both now check `isPattern`. The other `-glob` suffix check is the spelling table in `args.go`. README doesn't have a `--match` line.
+	- Acceptance signoff: Self-closed, since the fix does what `Targets` in design.md says, and test dgmhk pins it. The rest of the item passed the verify step.
+	- Closed: 20261214-162259
+
+- create takes name filters, the start rule, and the other new options
+	- ID: 2026121416042611
+	- Type: Enhancement
+	- Status: Done
+	- Priority: High
+	- Opened: 20261214-160426
+	- Opened by: t00mietum
+	- Parent ID: 2026121408385232
+	- Prereq IDs: 2026121416042600
+	- Target OS: Linux
+	- Version and build: v1.0.0-alpha.1
+	- Requirements:
+		- This item is the rest of 2026121408385232. `create` takes targets or name filters, but not both, and ages and sizes are an error there.
+		- `create` and `delete` without a target need a start, which is an `--inc`, an `--all`, or a bracket that starts with one. The error names all 3.
+		- Add `-n`, `-r` and `--recursive`, `--names`, `--json`, `-H` and `--no-headers`, `--no-save-current`, and `--explain` on `create` and `prune`. A new description can't have a `:`.
+		- Each target uses the `--type` that's in force before it.
+		- The rest of the help, README's filter paragraph, and design.md change to match.
+	- Decisions:
+		- `scopeCommands` is the one table of scopes, and a scope error lists the commands that take the option.
+		- On `create`, `-i`, `--type`, and `--match` aren't filters, so `create --type zfs tank` passes. `create tank --explain` prints `No filters.`.
+		- `-r` without a target is an error on `create` and `delete`, even with filters, but it works on `list`. The rule is one check in `checkStart`.
+		- `prune --explain` says it isn't built yet, since it will print the config's rules, and those will be added with the config.
+		- There are 7 new lines in design.md for these calls and the ones in 2026121416042600, and a `Check:` entry.
+	- Note: On 20261214, asserts were changed.
+		- Test dgk66's 4 scope messages now list the commands, such as "only goes with create, list, and delete". Its `create --inc x` case became `rollback --inc x`, since `create` takes it now.
+		- Test dgk68's scan accepts upper case, for `-H`.
+		- Test dgk74's `rollback --inc x` message lists `create` too. `delete --exc-r x` and `delete [ --larger-than 1GB ]` got the target `tank`. `--description=a.b:c_D-9` became `a.b_D-9`.
+		- Test dgk75's passing `A.b:c_9-z` became `A.b_c_9-z`, and `a:b` was added to the refused ones.
+		- Test dgk7e's passing lines got the target `tank`, and `-r` was added to the options that don't pick.
+		- Tests dgk64, dgk65, dgk69, and dgk74 compare targets as `target{name, fsType}`. Test dgk6p runs its lines on `delete tank`.
+	- Branch: a2-1-2026121408385232
+	- Commit: 0f3388e
+	- Test case: dgmhd `TestCreateAndStart`, plus dgk64, dgk66, dgk68, dgk69, dgk74, dgk75, dgk7e, and dgk6p.
+	- Verified: 20261214, `cicd/cicd.bash --backlog-run-quick`, staticcheck, markdownlint, and the markdown check on README.md and design.md passed. Test dgmhd, dgk74, or dgk75 failed when any one of these was taken out. They're the start rule, the check on targets and filters together, leaving modes out of that check, the `-r` check, the `--names` and `--json` check, keeping `--type` on targets, leaving out `prune --explain`, and the `:` refusal.
+	- Swept: Every read of `p.targets` in `args.go` uses `.name`. Tests dgk68 and dgk69 walk the option table, so every spelling has a scope that parses and a line in the help.
+	- Acceptance signoff: Self-closed, since every point of the plan for this part passed a check here. The calls in Decisions are each cheap to change, and the design.md lines have a `Check:` entry.
+	- Closed: 20261214-161600
+
+- CICD reset: standard flags
+	- ID: 2026121414195899
+	- Type: Task
+	- Status: Done
+	- Priority: High
+	- Opened: 20261214-141959
+	- Opened by: t00mietum
+	- Related IDs: 2026121415384152
+	- Version and build: v1.0.0-alpha.1
+	- Requirements:
+		- This is from the 2026-10-24 CICD reset, which overrides any earlier decision that conflicts with it.
+		- `cicd/cicd.bash` takes the standard flags, the same as the other projects.
+	- Progress log:
+		- 20261214: `cicd/cicd.bash` takes every standard flag. The ones with nothing to do yet, such as `--no-container` and `--leakcheck`, are taken and say so.
+		- 20261214: The pre-push hook was moved to 2026121415384152, so this item could close.
+	- Commit: a7fa837
+	- Test case: None, since the pipeline's flags don't have a test of their own. `--help` lists them all, and `--backlog-run-quick lint` passed alone, with `--no-container`, and with `--leakcheck`. `cicd.bash` exits 2 on an unknown flag.
+	- Acceptance signoff: Self-closed, since the change was mechanical and was checked here.
+	- Closed: 20261214-153841
+
+- Milestone - v1.0.0-alpha.1 part 1, every command and option is parsed
+	- ID: 2026121316111022
+	- Type: Task
+	- Status: Done
+	- Priority: High
+	- Opened: 20261213-161110
+	- Opened by: t00mietum
+	- Target OS: Linux
+	- Version and build: v1.0.0-alpha.1
+	- Requirements:
+		- The code builds, and responds to every command and option in design.md.
+		- It checks the arguments against each other only. It doesn't look at the system, run `zfs` or `btrfs`, or read a config file.
+		- The scope is step 1 of the Plan in design.md.
+	- Test case: Its children's: 2026121316111035: dgk5t `TestVersionLine`, dgk5v `TestVersionFile`, dgk5w `TestBuiltVersion`, dgk5x `TestRun`, dgk5y `TestTextsHaveTheirParts`, dgk5z `TestInfoOptionEdges`, dgk60 `TestStampedBuild`.; 2026121316111049: dgk64 `TestParseCommands`, dgk65 `TestParseOptions`, dgk66 `TestParseErrors`, dgk68 `TestHelpListsEveryOption`, dgk69 `TestParseOneDashOrTwo`, dgk6a `TestParseRandomLines`, plus dgk5x and dgk5z.; 2026121316111062: dgk6g `TestFilterValues`, dgk6h `TestFilterGrouping`, dgk6j `TestExplain`, dgk6k `TestGlobMatch`, dgk6p `TestExplainRoundTrip`, plus dgk65, dgk66, dgk69 and dgk6a.; 2026121316111075: dgk74 `TestCommandArgs`, dgk75 `TestDescription`, dgk7e `TestDeleteNeedsAPickingFilter`, dgk7f `TestEmptyTargetEveryCommand`, plus dgk64, dgk65, dgk68, dgk69 and dgk6h.; 2026121317142073: dgk66 `TestParseErrors`, with `["", "list"]` and `[""]` added. It failed before the fix and passes after.; 2026121317285669: dgk6g `TestFilterValues`, with `a\xffb` and `\xff` added to the bad `--inc` values. It failed before the fix and passes after.
+	- Closed: 20261213-174116
+
+- Go program, version, and help
+	- ID: 2026121316111035
+	- Type: Task
+	- Status: Done
+	- Priority: High
+	- Opened: 20261213-161110
+	- Opened by: t00mietum
+	- Parent ID: 2026121316111022
+	- Target OS: Linux
+	- Version and build: v1.0.0-alpha.1
+	- Requirements:
+		- `go build` and `go test ./...` pass from `source/`, and `cicd/lint.bash` checks the new code.
+		- The version is 1.0.0-alpha.1, and it's stored in one place. The build reads it, and the release tag is made from it.
+		- `--version` prints the name, version, and build number, plus the compile date on anything but a release, as `Output` in design.md says.
+		- `--help`, `--about`, and `--donate` print their text, on every command.
+		- Output follows the `Output` rules in design.md.
+	- Decisions:
+		- The version is in `source/cmd/tuksnap/version.txt`. It's embedded so a plain `go build` has it, and a release tag is `v` plus that text. If that's wrong, the version can go in a Go const or a build stamp instead.
+		- The date on `--version` is the commit day in the viewer's time zone. That's what the shared buildinfo code prints, since a plain `go build` doesn't record a compile time. There's a `Check:` entry for it. If that's wrong, the fix is a build stamp and one line.
+		- The date is left off only on a build that's stamped as a release, and whose version doesn't have a prerelease part. A plain build can't prove it's a release, so it shows the date. The rule is cheap to change.
+		- The first of `--help`, `--version`, `--about`, and `--donate` on the line wins, even on a line that would otherwise be an error, as getopt programs do. If that's wrong, the fix is an order change in one scan.
+		- `--donate` names only GitHub Sponsors for t00mietum, as README and FUNDING.yml do. `--version` prints only the version and copyright lines, as design.md says, and `--about` adds the license.
+		- The scan skips the value of `--config` and of every filter option that takes one, in their long and short forms. So in `--config --help`, `--help` is read as the file name. Shortened names were left for the real parser. If that's wrong, the fix is in one list.
+		- `--help` prints the same text for every command, in design.md's words. If each command needs its own help, the fix is to split one string.
+		- A release build is stamped with `-X main.releaseBuild=yes`, and only `yes` counts. If that's wrong, the fix is one comparison.
+		- README's "It builds, but it doesn't do anything yet." was left as written, since it's still true of the snapshot work.
+	- Branch: alpha1-1-2026121316111035
+	- Test case: dgk5t `TestVersionLine`, dgk5v `TestVersionFile`, dgk5w `TestBuiltVersion`, dgk5x `TestRun`, dgk5y `TestTextsHaveTheirParts`, dgk5z `TestInfoOptionEdges`, dgk60 `TestStampedBuild`.
+	- Verified: 20261213, `cicd/lint.bash` and `go test ./...` passed, but the lint gate failed on a gofmt fault that was put in `version.go`.
+	- Verified: 20261213, `cicd/lint.bash`, `go test ./...`, and staticcheck passed, and `go test` passed under 2 time zones that are 25 hours apart. A release build that's stamped with `-X` drops the date, but a prerelease with the same stamp shows it. A build without git shows only the version. Test dgk60 failed when `releaseBuild` was set by a call, so `-X` couldn't set it. Test dgk5z failed with `--config` taken out of the value list.
+	- Commit: 3a391e8, f564fc7
+	- Acceptance signoff: Self-closed, since every point of the plan's list passed a check here. The help wording and the date from the commit day are cheap to change, and the date has its own `Check:` entry.
+	- Closed: 20261213-170434
+
+- Commands and common options
+	- ID: 2026121316111049
+	- Type: Feature
+	- Status: Done
+	- Priority: High
+	- Opened: 20261213-161110
+	- Opened by: t00mietum
+	- Parent ID: 2026121316111022
+	- Prereq IDs: 2026121316111035
+	- Target OS: Linux
+	- Version and build: v1.0.0-alpha.1
+	- Requirements:
+		- Every command in the `Commands` table is known, and anything else is an error.
+		- Every option under `Common options` is taken, with one dash or two, the short forms, and a value after `=` or as the next argument.
+		- Options that can't go together are an error, such as `--quiet` with `--verbose` or `--vv`.
+		- A command whose arguments pass says it isn't done yet, and exits 0. A bad argument exits with a code other than 0.
+	- Note: The parser here replaces the scan for info options from 2026121316111035. It still follows 2 of that scan's rules. An info option still works on a line that would otherwise be an error, and an option's value is skipped. So in `--config --help`, `--help` is read as the file name.
+	- Decisions:
+		- On a bad argument, tuksnap exits with 2, as getopt programs do, and design.md says so under `Output`. If that's wrong, the fix is one constant.
+		- Only the spellings design.md lists are taken, such as `--inc` and `--include-g`. A shortened name like `--incl` is an error, since a prefix that's unique today can clash with an option added later. If that's wrong, the fix is one lookup.
+		- Short options can't be bundled, so `-yv` is an error. A single dash also starts a long option, which makes bundling ambiguous. The bundling rule is cheap to change.
+		- `--quiet`, `--verbose`, and `--vv` can't go together, in any pair, and design.md says so. Giving the same one twice is fine. If `--verbose` with `--vv` should be allowed, the fix is one comparison.
+		- Giving `--config` twice is an error, rather than the last one winning, since 2 config files on one line are likely a mistake. The rule on a second `--config` is cheap to change.
+		- Options can go before or after the command. The first bare argument is the command, the rest are targets, and `--` ends the options, with the command allowed after it.
+		- A line without a command prints an error that points at `--help`, and exits 2, rather than printing the help. That's cheap to change.
+		- The filter options, the brackets, and `--explain` are taken only by `list` and `delete`, and `--force` only by `rollback`. The option table already had each option's scope, so the check on which commands take each option is here rather than in 2026121316111062 or 2026121316111075. Here, each filter option is only checked for a value, and the value itself is left to the filter code in item 2026121316111062. The filter options are passed to that code in order, each as a canonical name and a value.
+		- `--help=x` is an error rather than the help, since `--help` doesn't take a value. Only the first error on the line is printed.
+	- Note: On 20261213, asserts were changed in dgk5x `TestRun` and dgk5z `TestInfoOptionEdges` for lines that are now errors. In dgk5x, `-v`, `-- --help`, `--config --help`, `-`, `---help`, `--HELP`, `help`, and no arguments went from exit 0, with the text that says it isn't built, to exit 2 with an error. In dgk5z, `list --config` and `list --smaller-than` changed the same way. Everything else checked by those tests is unchanged.
+	- Branch: alpha1-1-2026121316111049
+	- Commit: 993f4fb, b533fe3
+	- Test case: dgk64 `TestParseCommands`, dgk65 `TestParseOptions`, dgk66 `TestParseErrors`, dgk68 `TestHelpListsEveryOption`, dgk69 `TestParseOneDashOrTwo`, dgk6a `TestParseRandomLines`, plus dgk5x and dgk5z.
+	- Verified: 20261214, `cicd/lint.bash`, `go test ./...`, and staticcheck passed. The tests failed with the level conflict check taken out, with the check per command taken out, and with an option's value read from the argument after it.
+	- Verified: 20261213, on b533fe3, `cicd/lint.bash`, `go test ./...`, and staticcheck passed, and every point of the plan's list was checked. Test dgk68 failed with a spelling added to the table but not to `--help`. Test dgk69 failed with `[` read as a filter after `--`, and with only one dash taken. Test dgk6a failed with an error printed before `--help`, and with the period left off an error line.
+	- Swept: `os.Args` is read only in `main`, and nothing else parses arguments. `infoOption` and `valueOptions` are gone from the tree.
+	- Note: Item 2026121317142073 was found while this item was checked. It's the bug where an empty first argument is skipped. That's findings F1.
+	- Acceptance signoff: Self-closed, since every point of the plan's list passed a check here. The calls in Decisions are each cheap to change.
+	- Closed: 20261213-171503
+
+- Filter options and --explain
+	- ID: 2026121316111062
+	- Type: Feature
+	- Status: Done
+	- Priority: High
+	- Opened: 20261213-161110
+	- Opened by: t00mietum
+	- Parent ID: 2026121316111022
+	- Prereq IDs: 2026121316111049
+	- Target OS: Linux
+	- Version and build: v1.0.0-alpha.1
+	- Requirements:
+		- Every option under `Filters` in design.md is taken by `list` and `delete`.
+		- Ages, sizes, regular expressions, and wildcard escapes are checked.
+		- The errors that are named in that section are caught, such as `--and` with `--or` without any brackets, or a `--widen` first in its group.
+		- `--explain` prints the grouping and exits.
+	- Decisions:
+		- A filter value is checked where it's read, so the first error on the line is still the one that's printed. The grouping is checked after the check on which commands take each option. The order of those 2 checks is cheap to change.
+		- An age is digits, an optional decimal part, and a unit. The age parser also accepts the long forms of the units, such as `hrs`, `weeks`, and `months`, in upper or lower case. A bare `m` is an error, since it could be minutes or months. The units are in one table, so they're cheap to change.
+		- A size needs a unit, and `B` is bytes. Units can be upper or lower case, so `mb` is `MB`. A bare number could be bytes, but design.md says a size has a unit. The rule that a size needs a unit is cheap to change.
+		- A regular expression uses Go's RE2 syntax. A wildcard is turned into an anchored RE2 expression, with `[...]` classes and `!` or `^` to negate one. In a wildcard, `*` and `?` match a `/`. A `]` outside a class is plain text.
+		- The escape names that are taken are the 5 pattern names in design.md, `ESCAPE_CHAR`, and `U+` with 1 to 6 hex digits. They're all upper case. The other names in shcl, such as `TAB`, are an error, since a snapshot name can't have those characters. If that's wrong, the fix is one map. The escape names are in design.md too.
+		- `--widen` and `--not` have to be right before a filter option or a `[`. So `--not -i --inc a`, `--not --not`, and `--widen --widen` are errors. That's cheap to change.
+		- `--explain` puts a bracket pair around every group. A user's bracket with one group in it is that group's pair, so it isn't doubled. `--explain` prints `-i` or `-ni` before each pattern where the case changes, rather than where they were typed, since a `-i` at the end of one group applies to the next. Without any filters, it prints `No filters.`. All of this is in design.md, and it's cheap to change.
+		- Patterns are always single-quoted in `--explain`, but ages and sizes never are, as in the example in design.md.
+	- Note: On 20261213, asserts were changed for values that are now checked. In dgk65, `--older-than -1d` became `1d`, and the value that starts with a dash is now in `-exc-r -c`. The line in dgk65 with every filter spelling got a filter inside each bracket and before `--widen`. It lost `--explain`, since `--explain` now prints the grouping. In dgk66, tuksnap used to print the text that says it isn't built on `--older-than --donate`. It now refuses `--donate` as an age and exits 2. Test dgk69 uses `1d` and `1GB` for ages and sizes in place of `x`, and puts filters around the grouping options. Test dgk6a expects the grouping text for a passing line with `--explain`. Everything else checked by those tests is unchanged.
+	- Branch: alpha1-1-2026121316111062
+	- Commit: 30155b4, 1496781
+	- Test case: dgk6g `TestFilterValues`, dgk6h `TestFilterGrouping`, dgk6j `TestExplain`, dgk6k `TestGlobMatch`, dgk6p `TestExplainRoundTrip`, plus dgk65, dgk66, dgk69 and dgk6a.
+	- Verified: 20261213, `cicd/lint.bash`, `go test ./...`, and staticcheck passed. The new tests failed with the `--and` and `--or` check taken out, with the check on `--widen` first in its group out, with the `--not --widen` check out, with the empty bracket check out, with values not checked, with `--explain` left without brackets or case marks, and with `*` kept from matching a `/`.
+	- Swept: `filterArg` is built only in `parseArgs`, and read only by `buildFilters`. Every option with `scope: filterCommands` is handled in `buildFilters` or `checkFilterValue`.
+	- Verified: 20261214, on 1496781, `cicd/lint.bash`, `go test ./...`, and staticcheck passed, and every point of the plan's list was checked. Test dgk6p reads 3000 random passing lines back from their `--explain` text and gets the same filters. It failed with a `'` left unescaped, with the case marks left out, with `--and` or `--or` dropped inside a bracket, and with `--not` printed before `--widen`.
+	- Note: The `U+` in an escape has to be upper case, but its hex digits can be either case, so `◉U+2a◉` is taken.
+	- Note: Item 2026121317285669 was found while this item was checked. It's the bug where a wildcard with bytes that aren't UTF-8 is taken. That's findings F2. `--explain` takes about 9 seconds on 100,000 nested brackets and 0.1 seconds on 10,000, so no item was filed for its speed.
+	- Acceptance signoff: Self-closed, since every point of the plan's list passed a check here. The calls in Decisions are each cheap to change. The lines added to design.md have their own `Check:` entry.
+	- Closed: 20261213-172310
+
+- An --exc path pattern doesn't leave out a snapshot without a path, such as one of an unmounted ZFS dataset
+	- ID: 2026121418294606
+	- Type: Bug
+	- Status: Done
+	- Severity: Avg
+	- Opened: 20261214-182946
+	- Opened by: t00mietum
+	- Related IDs: 2026121418095573
+	- Target OS: Linux
+	- Version and build: v1.0.0-alpha.1
+	- Steps to reproduce: Have a ZFS dataset tank/secure with mount point /tank/secure that isn't mounted, such as an encrypted one with its key not loaded, and run tuksnap list --inc 'tank/*' --exc '/tank/secure/*'.
+	- Incorrect behavior: Its snapshots stay in, since a snapshot without a path never matches a path pattern. As of 2026121418095573, an unmounted dataset's snapshots don't have a path. Before, they had one under the mount point. Once delete and prune take filters, the same line deletes them.
+	- Expected behavior: A path exclude that's meant to keep a dataset's snapshots keeps them while the dataset is unmounted or hidden. Either an --exc path pattern leaves out a snapshot without a path, or such a line warns or is an error in delete and prune. Settle which one before delete takes filters.
+	- Reproduced: 20261214, with the stand-in on a54a5d6. With tank mounted and tank/secure not, list --names -H --inc 'tank*' --exc '/tank/secure/*' printed tank@a and tank/secure@s.
+	- Origin: Confirmed. The rule for a snapshot without a path is from be79b86, and it was extended to every unmounted ZFS dataset in a54a5d6. That's findings F28.
+	- Actual cause: A path pattern read a snapshot without a path as not matching. That's safe for `--inc`, but `--exc` then lets it through, and so does `--not` on a bracket of path patterns, such as `--all --not [ --inc '/tank/secure/*' ]`.
+	- Actual fix: Whether a snapshot without a path matches a path pattern isn't known, so a step with a path pattern leaves the snapshot out, whether the step adds, keeps, or removes. When a bracket leaves it out that way, the step that contains the bracket leaves it out too, with or without `--not`. Only a later step that adds the snapshot puts it back. The help's `--match` line says so. Findings F28 is fixed.
+	- Decisions:
+		- A step with a path pattern leaves out a snapshot without a path, rather than `delete` and `prune` giving a warning or an error. It's the only option of the 3 where a line never deletes what `--exc` was meant to keep, and where a prune rule still runs while a dataset is unmounted. A warning would show on most boxes with an encrypted dataset. The cost is that `--exc` on any path spares every snapshot without a path, rather than only the snapshot at the path it names, and it doesn't warn. So snapshots without a path can pile up under a prune rule. An `--exc` on a snapshot's name spares only the snapshot it names. There's a line on it under `Filters` in design.md, and a `Check:` entry. If that's wrong, the change is in `applySteps` and `matches` in `pick.go`.
+		- Test dgmnv showed that `--type` before a bracket doesn't apply to the bracket step itself. `--type` worked that way before this item, and that wasn't changed here.
+	- Verified: 20261214, test dgmnv fails on 86248d3's `pick.go`, for 11 of its 16 lines and for the line in `Steps to reproduce`, but it passes on 301013b. It also fails when the code is changed to drop the bracket's unknown state, to treat a snapshot without a path as not matching a path pattern, or to let any later step clear the unknown state. Tests dgmjy and dgmk5 pass unchanged. `cicd/cicd.bash --backlog-run-quick`, golangci-lint, the test ID check, and the markdown checks on design.md passed.
+	- Swept: `matches` is the only place a pattern reads a snapshot's path, and `applySteps` is its only caller, which is called from `pick` and from itself. `matchTarget` reads a path target, which picks a snapshot only where it's seen, so it never picks one without a path. `--explain` doesn't test snapshots.
+	- Branch: a2-1-2026121418293138
+	- Commit: 0f3388e
+	- Verified: 20261214, at the verify step. Test dgmp2 passes. It runs 20000 random lines over one snapshot without a path and over copies of it at 3 paths. It checks that a line picks the one without a path only when it picks every copy, so a line never picks it where a path would have left it out. It fails on a2-1's `pick.go` for lines such as `--match name --exc /x/*`. The quick gate, golangci-lint, and the test ID check passed.
+	- Note: On 20261214, the verify step passed. The rule matches `Filters` in design.md, which has a line on it. The new rule only ever picks fewer snapshots than the old one did, so a later delete never takes more. The cost in the Decisions row still applies.
+	- Test case: dgmnv `TestPathlessSnapshotLeftOut`, dgmp2 `TestPathlessPickedOnlyIfEverywhere`, plus dgmjy and dgmk5, which still pass.
+	- Acceptance signoff: Self-closed, since the rule that leaves out a snapshot without a path was one of the item's options, and test dgmnv pins it. If the rule has to change, the change is in `applySteps` and `matches`. The rule has a `Check:` entry.
+	- Closed: 20261214-183803
+
+- -r on a bsnaps snapshot takes in a snapshot outside bsnaps that has the same name as one it takes in
+	- ID: 2026121418293138
+	- Type: Bug
+	- Status: Done
+	- Severity: Avg
+	- Opened: 20261214-182931
+	- Opened by: t00mietum
+	- Related IDs: 2026121417594764
+	- Target OS: Linux
+	- Version and build: v1.0.0-alpha.1
+	- Steps to reproduce: In a flat layout with @home at /home, have bsnaps snapshots @@x and @home@x. At the top level, outside bsnaps, have a snapshot of another subvolume, and name it @home@x. Run tuksnap list -r @@x.
+	- Incorrect behavior: It lists the outside @home@x too. In resolveTargets, each snapshot taken in by -r is recorded under its name, and both snapshots have that name.
+	- Expected behavior: It lists only @@x and the bsnaps @home@x, as `Targets` in design.md says a snapshot outside bsnaps is only itself.
+	- Reproduced: 20261214, test dgmnq TestOutsideSnapshotNameClash fails on a54a5d6. The test is on wip/a2-1-2026121418095573.
+	- Reopens: 2026121417594764
+	- Origin: Confirmed. The cause is the name keys in resolveTargets, from 1fe8375. The fix for 2026121417594764 skips an outside snapshot in the -r loop, but the output loop still matches by name. That's findings F27, which reopens F25.
+	- Sweep: Check every pickedSnaps key in resolveTargets, and whether 2 snapshots on one file system that share a name should be an error in list.
+	- Actual cause: `resolveTargets` stored each picked snapshot under its file system and name, but a Btrfs snapshot's name isn't unique on its file system. So the output loop took in every snapshot whose name matched a picked snapshot's name.
+	- Actual fix: `matchTarget` returns the list position of each snapshot it finds, and `resolveTargets` stores snapshot picks by that position. Datasets are still stored by name, since a dataset's name is unique on its file system. When a target picks 2 snapshots with one name, the error gives each one's path, where it has one. Findings F27 is fixed.
+	- Decisions:
+		- In `list`, it isn't an error for 2 snapshots on one file system to share a name. Both are real, and an error would stop `list` on any system with a hand-made snapshot that has such a name. A target with that name gets the usual error, and a path target picks one of them. There's a line on it under `Targets` in design.md. If that's wrong, the change is one check in `runList`.
+	- Verified: 20261214, test dgmnq fails on a2-1's `pick.go` and passes on 86248d3. Test dgmnt passes, but it fails with the paths taken out of `foundNames`. `cicd/cicd.bash --backlog-run-quick`, golangci-lint, and the test ID check passed.
+	- Swept: Every map outside the tests was checked. `pickedSets` and `byKey` contain dataset names, which are unique per file system. `createDatasets` reads only ZFS names. `pick` and the `-r` loop work by place.
+	- Branch: a2-1-2026121418293138
+	- Commit: 0f3388e
+	- Verified: 20261214, at the verify step. Test dgmp1 passes. A path target to the bsnaps `@home@x` picks only that snapshot, and `-r` on `@@x`'s path takes in only the bsnaps `@home@x`. The test fails on a2-1's `pick.go`, which took in the outside one for both. The quick gate, golangci-lint, and the test ID check passed.
+	- Note: On 20261214, the verify step passed. Item 2026121418425717 was filed for the error on a target that picks 2 snapshots without a path. They share a name, so the error gives that name twice, without a path to tell them apart. That's findings F29, at P3.
+	- Test case: dgmnq `TestOutsideSnapshotNameClash`, dgmnt `TestSnapshotNameClashTarget`, dgmp1 `TestSnapshotNameClashPathTarget`, plus dgmnb, dgmjz, and dgmmf, which still pass.
+	- Acceptance signoff: Self-closed, since `Targets` in design.md already says a snapshot outside bsnaps is only itself, and test dgmnq pins it.
+	- Closed: 20261214-183529
+
+- A path to a snapshot picks it where a later mount hides it
+	- ID: 2026121418095573
+	- Type: Bug
+	- Status: Done
+	- Severity: Avg
+	- Opened: 20261214-180955
+	- Opened by: t00mietum
+	- Related IDs: 2026121417594753
+	- Target OS: Linux
+	- Version and build: v1.0.0-alpha.1
+	- Steps to reproduce: Mount anything over /home on a flat Btrfs layout with @home at /home, then run tuksnap list /home/.snapshots/1/snapshot. Or mount something over a ZFS dataset's mount point and run list on a path under its .zfs/snapshot.
+	- Incorrect behavior: It picks the hidden snapshot, since a snapshot's path is worked out from its own file system's mounts, or from zfs list's mount point, without looking at what's mounted over it.
+	- Expected behavior: A path picks only what's seen there, as Targets in design.md says, for snapshots as for datasets.
+	- Reproduced: 20261214, with the stand-in, on a2-1-2026121417542546 after f74f045. With /home and /tank mounted over, a target of /home doesn't pick anything, but the snapshot paths under both still pick their snapshots.
+	- Origin: Confirmed. The cause is btrfsPath in btrfs.go and the snapshot path in parseZFSList in zfs.go, which are read by matchTarget in pick.go. It was found in the sweep for 2026121417594753. That's findings F26.
+	- Sweep: Check btrfsPath, the snapshot path in parseZFSList and legacyMounts, and the snapshot check in matchTarget. The path that list prints may change too.
+	- Actual cause: `btrfsPath` took the mount with the longest root above a snapshot, and a ZFS snapshot's path came from zfs list's mount point or the legacy mount. Neither one looked at what's mounted over the snapshot, and `matchTarget` compared a path target with that path.
+	- Decisions:
+		- A snapshot that isn't seen anywhere doesn't have a path. Its path is `null` in `--json`, and a path target or a path pattern doesn't pick it. The rule applies to an unmounted ZFS dataset's snapshots too, which had a path under its mount point before. There's a `Check:` entry. If that's wrong, the change is in `snapshotPaths` in `zfs.go` and `btrfsPath` in `btrfs.go`.
+		- A snapshot has one path, so a path target picks it only there. It isn't picked at a bind mount that shows it too, the way a dataset is. If that's wrong, the fix is a `paths` field on `snapshot` and one check in `matchTarget`.
+		- There's a line on a snapshot's path under `Filters` in design.md. A sentence on snapshots was added to the line under `Targets` about a hidden dataset.
+	- Actual fix: A Btrfs snapshot's path is now checked with `topMount`, as in `seenAt`, and it's taken from the longest root of the mounts that still show the snapshot. A ZFS snapshot's path is under one of its dataset's paths from `zfsPaths`, and zfs's mount point is used first when it's one of them. A snapshot that isn't seen anywhere doesn't have a path. Findings F26 is fixed.
+	- Verified: 20261214, test dgmnc fails on a1e7e1a's `btrfs.go` and `zfs.go` for the hidden /home, /tank, and legacy cases, the move to another bf7 mount, the bind, the unmounted dataset, and the path targets. It fails with either file's change taken out alone, but it passes on a54a5d6. `cicd/cicd.bash --backlog-run-quick`, golangci-lint, the test ID check, and the markdown check on design.md passed.
+	- Swept: `btrfsPath` and `seenAt` share `seenThrough` now. The code for snapshot paths in `parseZFSList` and `legacyMounts` is now in `snapshotPaths`. `matchTarget`, path patterns in `pick.go`, and `--json` all read the snapshot's path, so the change applies to them too. `bsnapsFolders` still takes the longest mount, since it finds where bsnaps is for a name rather than what's seen. Tests dgmmn, dgmmx, dgmn7, dgmjr, and dgmkz pass unchanged.
+	- Verified: 20261214, at the verify step. Test dgmnp passes. Its first case doesn't have any mountinfo. There, an unmounted dataset and a volume don't have a path, and a mounted dataset's path is the mount point reported by zfs. The other cases are a pool at `/`, a dataset shown somewhere else in mountinfo, and zfs's mount point, which is chosen over a bind that's listed first. There's also a snapshot's own automount, and a mount on a folder above a Btrfs snapshot, on it, and inside it. The rest are a case where the top level is mounted and `/home` is hidden, and cases for path patterns with `--inc` and `--match path`. The test fails on a2-1's `btrfs.go`, `zfs.go`, and `pick.go` for each case but the pool, the volume, and the inside mount. It also fails with the mount point check taken out of `snapshotPaths`. The quick gate and golangci-lint passed.
+	- Verified: 20261214, on vmDebARM64, with `@home` mounted and a snapshot inside it at `.snapshots/1/snapshot`. `list` on that path picked the snapshot. With a tmpfs mounted over `@home`'s mount point, `list` on the same path said nothing is named there, and `list --json` gave the snapshot a `null` path. The box doesn't have ZFS, so the ZFS half was checked only by tests dgmnc and dgmnp.
+	- Note: On 20261214, the verify step passed. The `null` path for an unmounted dataset matches `Targets` in design.md, since a path picks a dataset only where it's mounted, and `.zfs/snapshot` isn't there without the mount. It's the same as for a Btrfs subvolume without a mount, which didn't have a path before either. Item 2026121418294606 was filed for an `--exc` path pattern that no longer leaves out an unmounted dataset's snapshots, from findings F28 at P2.
+	- Branch: a2-1-2026121418095573
+	- Commit: 0f3388e
+	- Test case: dgmnc `TestSnapshotPathSeen` and dgmnp `TestSnapshotPathEdges`, plus dgmmn, dgmmx, and dgmn7, which still pass.
+	- Test environment: vmDebARM64, Debian 13 arm64, kernel 6.12.117, btrfs-progs 6.14 and 7.3, scratch loop-file Btrfs as root, built from 3aa94ef.
+	- Acceptance signoff: Self-closed, since the root run on a VM passed.
+	- Closed: 20261214-195713
+
+- -r on a Btrfs snapshot outside bsnaps takes in others when its name looks like a bsnaps one
+	- ID: 2026121417594764
+	- Type: Bug
+	- Status: Done
+	- Severity: Avg
+	- Opened: 20261214-175947
+	- Opened by: t00mietum
+	- Related IDs: 2026121416544194
+	- Target OS: Linux
+	- Version and build: v1.0.0-alpha.1
+	- Steps to reproduce: Snapshot @ to a top-level @@manual and @home to @home@manual, by hand, in a flat layout with @home mounted at /home. Run tuksnap list -r @@manual.
+	- Incorrect behavior: It lists @home@manual too, since resolveTargets reads a name of the form source@name as a bsnaps snapshot.
+	- Expected behavior: `-r` on a snapshot outside bsnaps picks only that snapshot, as Targets in design.md says.
+	- Reproduced: 20261214, with the stand-in, on a2-1-2026121416544194.
+	- Origin: Confirmed. The bug is in the snapshot loop in resolveTargets, from 1fe8375. It's findings F25.
+	- Actual cause: `resolveTargets` read any snapshot name of the form source@name as a bsnaps snapshot. So a snapshot outside bsnaps with a name like that matched, both as the target of `-r` and as a snapshot that's taken in by `-r`.
+	- Actual fix: A Btrfs snapshot outside bsnaps is marked as outside when it's listed. `-r` on such a snapshot picks only that snapshot, and `-r` on any snapshot never takes in a snapshot outside bsnaps. `-r` on a snapshot's source subvolume still picks the snapshot, by the source that's recorded by Btrfs. Findings F25 is fixed.
+	- Verified: 20261214, dgmnb fails on a1e7e1a's `pick.go` for `-r @@manual`, `-r @@x`, and `-r @@y`, and passes on d2d66c3. The fix has 2 checks, one on the target of `-r` and one on what `-r` takes in. With either one taken out, the dgmnb case for that check fails. `cicd/cicd.bash --backlog-run-quick`, golangci-lint, and the test ID check passed.
+	- Swept: `resolveTargets` is the only place that splits a Btrfs name at `@`. The `@` joins in `create.go` are for ZFS only.
+	- Note: 20261214, the verify step passed, with dgmnb and the quick gate. `-r` still takes in a snapshot outside bsnaps when its name matches a bsnaps snapshot that's taken in by `-r`, since the picks are kept by name. That's filed as 2026121418293138, with its test on wip/a2-1-2026121418095573. It's findings F27, at P2.
+	- Branch: a2-1-2026121418095573
+	- Commit: 0f3388e
+	- Test case: dgmnb `TestOutsideSnapshotRecurse`, plus dgmmn and dgmmf, which still pass.
+	- Acceptance signoff: Self-closed: `Targets` in design.md already says `-r` on a snapshot outside bsnaps picks only that snapshot, and dgmnb checks it.
+	- Closed: 20261214-182401
+
+- A path target ignores mount order where a later mount hides an earlier one
+	- ID: 2026121417594753
+	- Type: Bug
+	- Status: Done
+	- Severity: Avg
+	- Opened: 20261214-175947
+	- Opened by: t00mietum
+	- Related IDs: 2026121416544194
+	- Target OS: Linux
+	- Version and build: v1.0.0-alpha.1
+	- Steps to reproduce: Mount a Btrfs subvolume at /srv/a/b, then mount anything at /srv/a, and run tuksnap list /srv/a/b. Or mount a Btrfs subvolume over a ZFS dataset's mount point, and run tuksnap list on that mount point.
+	- Incorrect behavior: In the first case, `list` picks the hidden subvolume. topMount takes the longest mount point, but the later mount on a parent folder hides that one. In the second case, `list` says the path picks more than one target, since the ZFS path check doesn't look at what hides a dataset.
+	- Expected behavior: A path picks only what's seen there, on ZFS and Btrfs alike, as Targets in design.md says for Btrfs.
+	- Reproduced: 20261214, both cases with the stand-in's mountinfo, on a2-1-2026121416544194.
+	- Origin: Confirmed. Commit 1fe8375 added seenAt and topMount, but the ZFS path check is older. These are findings F23 and F24.
+	- Sweep: Check topMount in btrfs.go, and the ZFS path check in matchTarget in pick.go.
+	- Actual cause: topMount took the longest mount point that contains the path, so a later mount on a folder above didn't count. The ZFS path check took zfs list's mount point without reading the mounts.
+	- Actual fix: topMount follows mountinfo's parent IDs down from the root, as a path lookup does. A ZFS dataset's paths are the mounts of the whole dataset that aren't hidden. Only when there isn't any mountinfo is the path zfs list's mount point. matchTarget matches ZFS and Btrfs targets by those paths.
+	- Decisions:
+		- A ZFS path comes from mountinfo whenever mountinfo has any mounts. So a dataset that's called mounted by zfs isn't at its mount point when it isn't shown in this mount namespace, as in a container. If that's wrong, the change is in `zfsPaths` in `zfs.go`.
+		- A path at a bind mount of a whole ZFS dataset picks that dataset too, as it does for a Btrfs subvolume.
+		- `list --type zfs` reads mountinfo now, but still doesn't warn when it can't read it, since ZFS paths fall back to zfs list. `create --dry-run` reads mountinfo the same way.
+		- The line on hidden subvolumes under `Targets` in design.md now applies to datasets too.
+	- Note: 20261214, a fixture changed. dgmjz builds its datasets by hand, so they now get their paths from `zfsPaths` without any mounts, as `listZFS` gives them. The asserts didn't change.
+	- Verified: 20261214, dgmmx fails on 7f9dc89, which was the a2-1 tip, for the hidden /srv/a/b, the mount over /, both ZFS cases, and the topMount table. It passes on f74f045. `cicd/cicd.bash --backlog-run-quick`, golangci-lint, the test ID check, and the markdown checks on design.md passed.
+	- Swept: topMount's only caller is seenAt. The ZFS check was the one in matchTarget, which is called by resolveTargets and createDatasets. runCreate now reads the mounts too. listZFS is called by runList and runCreate, and both pass the mounts. bsnapsFolders and btrfsPath still take the longest mount of one file system, since they find where a snapshot is rather than what a path picks. A snapshot's own path isn't checked for what hides it. That's filed as 2026121418095573. It's findings F26.
+	- Branch: a2-1-2026121417542546
+	- Commit: 0f3388e
+	- Test case: dgmmx `TestPathSeenThrough` and dgmn7 `TestTopLevelAndHiddenEdges`, plus dgmmf, dgmmn, and dgmjz, which still pass.
+	- Verified: 20261214, in the verify step, dgmn7 passes. It has 2 cases where a mount is hidden. In the first, a tmpfs is mounted on top of /home's mount. In the second, a ZFS dataset is hidden at /tank, but it's seen through a bind. Both fail on 7f9dc89 and pass on f74f045. With this box's own mountinfo, topMount gave the same mount the kernel reports for each of the 113 mount points that could be opened. The 31 ZFS datasets kept every path zfs list gives, and only gained their read-only bind copies. The quick gate, golangci-lint, and the test ID check passed.
+	- Verified: 20261214, on vmDebARM64, with `@data` mounted at `srv/a/b` under a scratch folder. `list` on that path picked `@data`'s snapshot. Then a tmpfs was mounted at `srv/a`, and `list` said nothing is named there. It said the same whether or not the folder was made again inside the tmpfs. mountinfo gave both mounts the same parent ID, as dgmmx's mountinfo lines do. The box doesn't have ZFS, so only dgmmx and dgmn7 check the ZFS half.
+	- Test environment: vmDebARM64, Debian 13 arm64, kernel 6.12.117, btrfs-progs 6.14 and 7.3, scratch loop-file Btrfs as root, built from 3aa94ef.
+	- Acceptance signoff: Self-closed: The root run on a VM passed.
+	- Closed: 20261214-195713
+
+- A ZFS legacy dataset that isn't shown in mountinfo gives its snapshots a path under `legacy`
+	- ID: 2026121417462557
+	- Type: Bug
+	- Status: Done
+	- Severity: Avg
+	- Opened: 20261214-174625
+	- Opened by: t00mietum
+	- Related IDs: 2026121416544083
+	- Target OS: Linux
+	- Version and build: v1.0.0-alpha.1
+	- Steps to reproduce: `zfs list` says a `legacy` dataset is mounted, and `/proc/self/mountinfo` can't be read or doesn't have a line for it. Run `tuksnap list --json`.
+	- Incorrect behavior: Its snapshots' path is `legacy/.zfs/snapshot/<name>`.
+	- Expected behavior: The path is unknown, which is `null` in `--json`, as it is for a legacy dataset that isn't mounted.
+	- Reproduced: 20261214, dgmm9 `TestLegacyMountUnknown` fails on 716de64. The test is on wip/a2-1-2026121416544083.
+	- Possible cause: `legacyMounts` in `zfs.go` keeps `mounted` from `zfs list` when none of the mounts match, and then builds the path from the mount point `legacy`.
+	- Estimated effort: Low
+	- Origin: Confirmed. It came from bf22cd4, and was found in 2026121416544083's verify. It's findings F20.
+	- Actual cause: `legacyMounts` kept `mounted` from `zfs list` when none of the mounts matched, and built the snapshots' path from the mount point `legacy`.
+	- Actual fix: A legacy dataset's snapshots get a path only from a mount that's shown in mountinfo. Since 2026121418095573, every ZFS snapshot's path comes from its dataset's paths, which never contain `legacy`. Findings F20 is fixed.
+	- Decisions: For such a dataset, `mounted` stays as it's given by `zfs list`, since the dataset is mounted and only its mount point is unknown. If that's wrong, the change is one line in `legacyMounts`.
+	- Note: 20261214, dgmm9 was brought over from wip/a2-1-2026121416544083 at 4e2f61d, and changed since `listZFS` now takes the mounts. It also tests mountinfo that has other mounts but not the dataset's.
+	- Verified: 20261214, dgmm9 fails on a1e7e1a and passes on 25d7943 and a54a5d6. `cicd/cicd.bash --backlog-run-quick`, golangci-lint, and the test ID check passed.
+	- Swept: When `zfsPaths` isn't given any mounts, it takes only a mount point that starts with `/`, so `legacy` never gives a path in `zfsPaths`. The snapshot paths in `parseZFSList` and `legacyMounts` now both come from `snapshotPaths`.
+	- Verified: 20261214, in the verify step, dgmm9 fails on a2-1's `zfs.go` and passes on a54a5d6. dgmnp adds an unmounted dataset and a volume without a mountinfo line, and neither gets a path. The quick gate and golangci-lint passed.
+	- Branch: a2-1-2026121418095573
+	- Commit: 0f3388e
+	- Test case: dgmm9 `TestLegacyMountUnknown`
+	- Acceptance signoff: Self-closed: The fix gives the expected behavior, and dgmm9 checks it.
+	- Closed: 20261214-182347
+
+- create --explain with a target and --type prints a start from every dataset
+	- ID: 2026121416203287
+	- Type: Bug
+	- Status: Done
+	- Severity: Avg
+	- Opened: 20261214-162032
+	- Opened by: t00mietum
+	- Parent ID: 2026121415292955
+	- Related IDs: 2026121416042611
+	- Target OS: Linux
+	- Version and build: v1.0.0-alpha.1
+	- Steps to reproduce: tuksnap create --type zfs tank --explain
+	- Incorrect behavior: It prints add --type zfs --all, which reads as a snapshot of every ZFS dataset. create with a target doesn't use any filters, and the --type only limits tank.
+	- Expected behavior: It prints No filters., as create tank --explain does, or says the line has targets.
+	- Reproduced: 20261214, on d437d5c. Confirmed.
+	- Origin: It came from commit d437d5c in a2-1. It's findings row F10, with severity P2.
+	- Estimated effort: Low
+	- Actual cause: buildFilters turns a line with only modes into one implicit --all with the last --type, and explainText prints it when that type isn't all. On create with targets, those modes aren't filters.
+	- Actual fix: parseArgs clears the steps on create with targets, and explainText prints No filters. when there are no steps.
+	- Decisions: The steps are cleared, rather than create being special-cased in run, so later create code can't pick up a filter from a mode either. The list and delete commands keep printing add --type zfs --all, per 2026121416042600. The call is cheap to change.
+	- Verified: 20261214, the 2 new dgk6j cases failed before the fix and pass after. The quick gate passed.
+	- Swept: p.steps is read only in checkStart and in run. checkStart runs first, and only without targets. explainText is called only from run and the tests.
+	- Branch: a2-1-2026121317491432
+	- Test case: dgk6j TestExplain, with create --type zfs tank --explain, create tank --type zfs --explain, and a line with -i, --type, --match, and 2 targets. They failed before the fix and pass after.
+	- Verified: 20261214, in the verify step, the 3 dgk6j cases failed with the fix taken out, and they pass with it. The quick gate and staticcheck passed.
+	- Acceptance signoff: Self-closed: The output now matches the expected behavior, which is what create tank --explain already printed. A test that failed before the fix checks it.
+	- Closed: 20261214-163052
+	- Commit: 0f3388e
+
+- Partial counts pass as Btrfs sizes when a quota rescan ends between qgroup show and rescan -s
+	- ID: 2026121419014208
+	- Type: Bug
+	- Status: Done
+	- Severity: Avg
+	- Opened: 20261214-190142
+	- Opened by:
+	- Parent ID: 2026121415292985
+	- Related IDs: 2026121416544305
+	- Origin: Plausible. btrfsSizes from 902060f runs rescan -s only after qgroup show. So when a rescan ends in between, the zeroed counts read by qgroup show are used as sizes. The gap lasts milliseconds. It would close if btrfsSizes also ran rescan -s before qgroup show, and used the sizes only when neither run found a rescan. It's findings F32, at P2.
+	- Reproduced: 20261214, with the stand-in. In dgmq8 `TestBtrfsQuotaRescanEnds`, `rescan -s` says a rescan is running until `qgroup show` has run. The test fails with 33efa9c's `btrfs.go` and passes on 3f48885. Confirmed.
+	- Actual cause: `btrfsSizes` ran `quota rescan -s` only after `qgroup show`. A rescan could be running while `qgroup show` read the qgroup counts, and end before `rescan -s` ran. Then those partial counts looked like sizes.
+	- Actual fix: 20261214, `btrfsSizes` runs `rescan -s` before `qgroup show` too, and skips `qgroup show` when the first `rescan -s` says a rescan is running. It uses the sizes only when neither `rescan -s` finds a rescan. A stand-in fixture with a `.until` file now gives one reply until a named call has been made. Findings F32 is fixed.
+	- Decisions:
+		- A rescan that starts after the first `rescan -s` and ends before the second still isn't caught. But that can happen only when a whole rescan fits inside one `qgroup show`, which only a tiny file system allows. `qgroup show`'s warning on stderr would catch it, but the runner doesn't return stderr on success, as set in 2026121416544305. If that's wrong, the change is in `btrfsSizes` and `sys.output`.
+		- `list --dry-run` lists `rescan -s` twice for each file system, in the order the commands run. The `Output` section of design.md says so. If that's wrong, the change is in `btrfsSizeCommands`.
+		- A failed `rescan -s` before `qgroup show` is a warning with exit 1, as one after it is.
+	- Note: 20261214, some asserts changed. dgmm0's dry run text adds `btrfs quota rescan -s <mount>` before each file system's `qgroup show`. dgmp8 now expects `rescan -s /` twice. In dgmp9, `rescan -s` reports no rescan on `/` and bf7. The test now checks that `rescan -s` runs once there, before the `qgroup show` that failed or couldn't be read. Before, it checked that `rescan -s` never ran. dgmp9 also checks a failed `rescan -s` after `qgroup show`. dgmpf checks that `qgroup show` doesn't run.
+	- Verified: 20261214, `cicd/cicd.bash --backlog-run-quick`, golangci-lint, the test ID check, and the markdown check on design.md passed. With the second `rescan -s` taken out, dgmq8, dgmp8, and dgmp9 failed.
+	- Swept: `btrfsSizeCommands` has 2 callers, `btrfsSizes` and `listCommands` in `listout.go`. `noRescan` is called only from `rescanDone`, for both checks. design.md's `Output` was the only text about the order.
+	- Branch: a2-1-2026121419014208
+	- Commit: 0f3388e
+	- Verified: 20261214, in the verify step, dgmq8 fails with 33efa9c's `btrfs.go` and passes on 3f48885 and on the branch. With the first `rescan -s` taken out, dgmp8, dgmp9, dgmpf, and dgmq8 fail. With the second taken out, dgmp8, dgmp9, and dgmq8 fail. The quick gate, golangci-lint, and the test ID check passed.
+	- Verified: 20261214, on vmDebARM64, with full quotas up to date on a file system with 30000 small files. There were 8 tries, 4 with each btrfs-progs. In each, `btrfs quota rescan` was started, and `list --json` gave the snapshot a `null` size. `rescan -s` said a rescan was running before and after each `list` run. `list` ran `rescan -s` and skipped `qgroup show`. Once the rescan ended, the size showed again.
+	- Note: 20261214, the verify step passed. The item stayed open for the root run on a VM.
+	- Test case: dgmq8 `TestBtrfsQuotaRescanEnds`, plus dgmm0, dgmp8, dgmp9, and dgmpf.
+	- Target version: v1.0.0-alpha.1
+	- Test environment: vmDebARM64, Debian 13 arm64, kernel 6.12.117, btrfs-progs 6.14 and 7.3, scratch loop-file Btrfs as root, built from 3aa94ef.
+	- Acceptance signoff: Self-closed: The root run on a VM passed.
+	- Closed: 20261214-195713
+
+- A failed write to stdout or stderr is ignored, so tuksnap --help > /dev/full exits 0
+	- ID: 2026121317563477
+	- Type: Bug
+	- Status: Done
+	- Severity: Avg
+	- Opened: 20261213-175634
+	- Opened by: t00mietum
+	- Parent ID: 2026121415292955
+	- Target OS: Linux
+	- Version and build: v1.0.0-alpha.1
+	- Steps to reproduce: tuksnap --help > /dev/full; echo $?
+	- Incorrect behavior: Nothing is printed, and the exit code is 0. run in main.go drops the errors from fmt.Fprint and fmt.Fprintf.
+	- Expected behavior: A write that fails makes tuksnap exit non-zero, as coreutils do.
+	- Reproduced: 20261213, on b8b17ec. Confirmed.
+	- Estimated effort: Low
+	- Origin: It came from commits e06a343 and a5b7a02 in alpha1-1. It's findings row F7, and golangci-lint's errcheck reports 5 places in run.
+	- Note: It's severity P2. golangci-lint wasn't one of the project's gates, so the gate didn't catch it.
+	- Actual cause: `run` dropped the errors from its writes.
+	- Decisions:
+		- On a failed write to stdout, tuksnap exits 1, as coreutils do, and tries to say so on stderr as `tuksnap: can't write the output: <error>.`. Exit 2 stays for a bad argument. If 1 is the wrong code, it's one constant to change.
+		- A failed write to stderr is ignored. The only write there is a bad argument's error. In that case tuksnap already exits 2, and there's nowhere left to report the failed write.
+	- Actual fix: `run` checks each write to stdout.
+	- Note: `tuksnap --help >&-` still exits 0. The Go runtime opens /dev/null in place of a closed stdout before main runs, so the write succeeds.
+	- Swept: `grep -rn 'Fprint\|Write(' source --include=*.go` finds writes only in `run`. golangci-lint's errcheck doesn't report any left.
+	- Verified: 20261214, the quick gate and `go test ./...` passed. dgmhs failed before the fix on `--help` to /dev/full, and passes after. A built binary exits 1 with `--help > /dev/full` and 2 with `--bogus 2> /dev/full`.
+	- Branch: a2-1-2026121317563477
+	- Commit: 0f3388e
+	- Test case: dgmhs `TestWriteErrors`. It failed before the fix and passes after.
+	- Acceptance signoff: Self-closed: It matches the expected behavior, and a test that failed before the fix checks it.
+	- Closed: 20261214-162559
+
+- An age too large for a time span passes the check, such as --older-than 1000y
+	- ID: 2026121317491432
+	- Type: Bug
+	- Status: Done
+	- Severity: Avg
+	- Opened: 20261213-174840
+	- Opened by: t00mietum
+	- Parent ID: 2026121415292955
+	- Related IDs: 2026121316111062, 2026121415292985
+	- Target OS: Linux
+	- Version and build: v1.0.0-alpha.1
+	- Steps to reproduce: tuksnap list --older-than 99999999999999999999999y
+	- Incorrect behavior: The line passes. An age of any size is taken, but a Go time span tops out near 292 years. An age filter that turns the age into a span would overflow, and on amd64 the overflow comes out negative, so --older-than 1000y would pick every snapshot. With delete, snapshots would be lost.
+	- Expected behavior: An age past what the filter can count is refused where it's read, or the age filter counts by the calendar so it can't overflow.
+	- Reproduced: 20261213, on 82528c9, the line passes. Confirmed. The overflow is Plausible, since the age filter wasn't built yet.
+	- Estimated effort: Low
+	- Origin: It came from commit 76a1500 in alpha1-1. It's findings row F4, and item 1 of Code Review 20261213.
+	- Note: It's severity P2. The bug could do harm only once the age filter was built, which happened with `list` in 2026121415292985, so the fix went in with that item.
+	- Actual cause: checkFilterValue checked only an age's form, so any number of years passed.
+	- Actual fix: ageDuration in filters.go turns an age into an exact span, and refuses one over 292 years. checkFilterValue calls it, so the age is refused where it's read. The age filter built in the list item takes its span from ageDuration too.
+	- Decisions: An age over 292 years is refused, rather than the filter counting by the calendar. There isn't any snapshot that old, and one check where the age is read applies to every filter. A year is 365.2425 days and a month is a twelfth of that, so 12mon is 1y. The design.md file says both. If the list filter should count months by the calendar, ageDuration is the one place to change.
+	- Verified: 20261214, dgk6g and dgmhz failed with the limit taken out and pass with it. The quick gate, staticcheck, and the markdown checks on design.md passed.
+	- Swept: older-than and newer-than are the only age options, and both go through checkFilterValue. Sizes can't overflow a time span, and a size filter hadn't been built yet.
+	- Branch: a2-1-2026121317491432
+	- Test case: dgmhz TestAgeDuration and dgk6g TestFilterValues. dgmhz tries every unit at its largest value and one past it. dgk6g adds 1000y, 293y, 3505mon, 15237w, and a 23-digit y to the bad ages, and 293y and a hair over 292y for --newer-than. Both failed with the limit taken out.
+	- Verified: 20261214, in the verify step, dgk6g and dgmhz failed with the limit taken out and pass with it. An age with 131,000 digits is refused in 0.02 seconds. The quick gate and staticcheck passed.
+	- Acceptance signoff: Self-closed: It matches the expected behavior, and tests that failed without the fix check it. The limit and the month length are cheap to change.
+	- Closed: 20261214-163228
+	- Commit: 0f3388e
+
+- An empty first argument is skipped, and the next one becomes the command
+	- ID: 2026121317142073
+	- Type: Bug
+	- Status: Done
+	- Severity: Avg
+	- Opened: 20261213-171420
+	- Opened by: t00mietum
+	- Parent ID: 2026121316111022
+	- Related IDs: 2026121316111049
+	- Target OS: Linux
+	- Version and build: v1.0.0-alpha.1
+	- Steps to reproduce: `tuksnap "" list`, or `tuksnap ""`.
+	- Incorrect behavior: `tuksnap "" list` runs `list`, and `tuksnap ""` says no command was given.
+	- Expected behavior: Both say `""` isn't a command, and exit 2.
+	- Reproduced: 20261213, on alpha1-1-2026121316111049 at 36a83c9, with a built binary.
+	- Possible cause: `parseArgs` uses an empty `command` to mean none has been seen yet.
+	- Estimated effort: Low
+	- Origin: Confirmed. It's findings F1, which was found while checking 2026121316111049.
+	- Cause: `parseArgs` used an empty `command` to mean none was seen yet. It now has a `hasCmd` flag.
+	- Decisions: An empty first argument is a command, so it fails as `"" isn't a command`, like any other unknown word. The call is cheap to change.
+	- Swept: `p.command` is read only in `parseArgs`, in the 3 places that tested for empty. All 3 now use `hasCmd`.
+	- Branch: alpha1-1-2026121317142073
+	- Test case: dgk66 `TestParseErrors`, with `["", "list"]` and `[""]` added. It failed before the fix and passes after.
+	- Acceptance signoff: Self-closed: The fix is mechanical, and a test that failed before the fix checks it.
+	- Closed: 20261214-013900
+
+- A wildcard with bytes that aren't UTF-8 is taken, and matches U+FFFD in their place
+	- ID: 2026121317285669
+	- Type: Bug
+	- Status: Done
+	- Severity: Avg
+	- Opened: 20261213-172856
+	- Opened by: t00mietum
+	- Parent ID: 2026121316111022
+	- Related IDs: 2026121316111062
+	- Target OS: Linux
+	- Version and build: v1.0.0-alpha.1
+	- Steps to reproduce: Run tuksnap list --inc with a pattern that has a 0xFF byte in it, such as $'a\xffb'.
+	- Incorrect behavior: The line passes. globRegexp reads the byte as U+FFFD, so the pattern would match a name with U+FFFD there, rather than one with the real byte. The same bytes in --inc-r are refused as invalid UTF-8.
+	- Expected behavior: The wildcard is refused, as `--inc-r` is, or it matches the real byte. A Btrfs path can have bytes that aren't UTF-8.
+	- Reproduced: 20261213, on 30155b4.
+	- Note: It's findings row F2, at P2, from the check of 2026121316111062.
+	- Cause: `globRegexp` decoded the pattern by rune, so a bad byte became U+FFFD.
+	- Decisions: The wildcard is refused, as `--inc-r` is, rather than matching the raw byte. Names with bytes that aren't UTF-8 can't be matched by a wildcard, and `--inc-r` can't match them either. The call costs something only if such names need wildcards, and then the fix is in `globRegexp`.
+	- Test case: dgk6g `TestFilterValues`, with `a\xffb` and `\xff` added to the bad `--inc` values. It failed before the fix and passes after.
+	- Swept: `globRegexp` is the only wildcard reader, and outside tests only `checkFilterValue` calls it.
+	- Branch: alpha1-1-2026121317142073
+	- Acceptance signoff: Self-closed: A test that failed before the fix checks it, and the refusal matches `--inc-r`'s.
+	- Closed: 20261214-013900
+
+- With a relative folder in PATH, zfs runs from the real PATH rather than the one that look found
+	- ID: 2026121417103858
+	- Type: Bug
+	- Status: Done
+	- Severity: Avg
+	- Opened: 20261214-171038
+	- Opened by: t00mietum
+	- Parent ID: 2026121415292955
+	- Related IDs: 2026121416543232
+	- Target OS: Linux
+	- Version and build: v1.0.0-alpha.1
+	- Steps to reproduce: With . in PATH and a zfs in the current folder, run tuksnap list.
+	- Incorrect behavior: look returns the bare name zfs, and exec.Command looks that name up in the real PATH. So another zfs runs, or Go refuses it as found relative to the current folder, and the run warns.
+	- Expected behavior: Only an absolute folder in PATH is searched, so what runs is what look found. A cron job runs as root, where a relative PATH folder is unsafe anyway.
+	- Reproduced: 20261214, a probe with dirs ["."] and a zfs in the current folder ran the real zfs, which printed its usage. Confirmed.
+	- Estimated effort: Low
+	- Origin: It came from commit df1f133 in a2-1. It's findings row F16, at P2.
+	- Actual cause: look joined a relative folder to the name, so . gave the bare name zfs, which was looked up again in the real PATH by exec.Command.
+	- Actual fix: look skips every PATH folder that isn't absolute, including . and empty ones. A line under Constraints and assumptions in design.md says so. Findings F16 is fixed.
+	- Decisions: Every relative folder is skipped, rather than only ., since a folder such as bin is as unsafe as . when cron runs tuksnap as root. If that's wrong, the change is one check in look.
+	- Verified: 20261214, dgmpp fails on the old look, which finds . and bin, and passes after the fix. cicd/cicd.bash --backlog-run-quick, golangci-lint, and the test ID check passed.
+	- Verified: 20261214, in the verify step, dgmpp fails on a2-1's system.go and passes on dbc8b3f.
+	- Swept: look is the only function that finds a command. It's called by output, listCommands, and listBtrfs. The `system` from TestMain's newSystem doesn't have any PATH folders in its dirs.
+	- Branch: a2-1-2026121417103858
+	- Commit: 0f3388e
+	- Test case: dgmpp TestLookSkipsRelativeDirs
+	- Acceptance signoff: Self-closed: It matches the expected behavior, and dgmpp failed before the fix.
+	- Closed: 20261214-191055
+
+- A golangci-lint v1 on PATH fails lint with an unknown flag error, and doesn't name the version the lint step needs
+	- ID: 2026121419384600
+	- Type: Bug
+	- Status: Done
+	- Severity: Avg
+	- Opened: 20261214-193846
+	- Opened by: t00mietum
+	- Parent ID: 2026121415292955
+	- Related IDs: 2026121408385724
+	- Target OS: Linux
+	- Version and build: v1.0.0-alpha.1
+	- Steps to reproduce: Put a golangci-lint v1 first on PATH, with v2.12.2 in ~/.go/bin, and run cicd/lint.bash.
+	- Incorrect behavior: lint fails with golangci-lint's own error, 'unknown flag: --output.text.colors'. The v1 on PATH is used rather than the v2 in a Go bin folder. cicd.bash's version drift warning never prints, since it comes after the lint step that failed.
+	- Expected behavior: The error message names the version that was found and the one that's recorded, and gives the install line.
+	- Reproduced: 20261214, with a stand-in golangci-lint on PATH that rejects the flag as v1 does. The message was confirmed, but not with a real v1.
+	- Estimated effort: Low
+	- Origin: It came from 581dd84, in 2026121408385724. It's findings F34, at P2.
+	- Actual cause: lint.bash ran the first golangci-lint that fGoToolPath found. A v1 rejects a v2 flag that's passed by lint.bash.
+	- Actual fix: lint.bash reads the tool's `--version` before running it. When the major version differs, it fails and names the path, the version that was found, the recorded one, and the install line. With only a minor version drift, lint still runs, and cicd.bash warns. Findings F34 is fixed.
+	- Decisions: Only a different major version fails lint, since that's what breaks the flags. A minor drift gets the warning in cicd.bash. The lint.bash script doesn't go on to look for the v2 in the Go bin folders, since a v1 first on PATH means the box needs fixing. If that's wrong, the change is in the block around the golangci-lint run in `lint.bash`.
+	- Verified: 20261214, with a stand-in v1 on PATH, the old lint.bash failed with only the unknown flag error. The new one fails and names the path, 1.64.8, 2.12.2, and the install line. With the real v2.12.2, lint passed with 0 issues. `cicd/cicd.bash --backlog-run-quick` passed.
+	- Swept: golangci-lint is run only in `lint.bash`. `cicd.bash` finds it for the drift warning only.
+	- Branch: a2-1-2026121419384600
+	- Commit: 0f3388e
+	- Test case: There's none in the Go suite, since this is a lint step. The stand-in v1 failed the old script, and the new script named the versions.
+	- Acceptance signoff: Self-closed: Lint was seen to fail with the new message on a stand-in v1, and the change is one block.
+	- Closed: 20261214-194500
+	- Target version: v1.0.0-alpha.1
+
+- Btrfs snapshot sizes stay unknown with full quotas on a btrfs-progs too old for quota status
+	- ID: 2026121418515591
+	- Type: Enhancement
+	- Status: Done
+	- Priority: Avg
+	- Opened: 20261214-185155
+	- Opened by: t00mietum
+	- Related IDs: 2026121416544305
+	- Target OS: Linux
+	- Version and build: v1.0.0-alpha.1
+	- Note: `btrfsSizes` in `btrfs.go` told full quotas from simple ones by `btrfs quota status`, which btrfs-progs added only lately, so on most installs every size was unknown. Reading the file system's `qgroups` folder in sysfs, as `quota status` does, would work with any btrfs-progs. A kernel without the `mode` file can't have simple quotas. It's findings F30.
+	- Done: 20261214, when `quota status` fails, `btrfsSizes` reads `qgroups/mode` and `qgroups/inconsistent` under the file system's folder in `/sys/fs/btrfs`, as `quota status` does. A missing `qgroups` folder means quotas are off, and a missing `mode` file means full quotas. `btrfsSizes` picks the folder whose `devices` folder has the device that the file system is mounted from. A `/dev/mapper` link is followed to its `dm-` name. Findings F30 is fixed.
+	- Decisions:
+		- The sysfs files are read only when `quota status` fails. So wherever `quota status` exists, every read is still a command that's listed by the dry run and faked by the stand-in, as set in 2026121416544305. Always reading sysfs would mean one way to read rather than 2, but it would drop `quota status` from the dry run. If that's wrong, the change is one check in `btrfsSizes`.
+		- The folder is found by the mount source's device, rather than by the fsid from the `BTRFS_IOC_FS_INFO` ioctl that's used by btrfs-progs. Finding it by device needs only file reads, which a test can fake, and the code that does it builds anywhere. A source that isn't there, as in a container, is tried by its own name. If none of the folders match, or 2 do, sizes are unknown, and there's no warning. If that's wrong, the change is in `btrfsSysfsDir`.
+		- `list --dry-run` doesn't list the sysfs read, as it doesn't list reading mountinfo, since the dry run lists commands.
+	- Verified: 20261214, `cicd/cicd.bash --backlog-run-quick`, golangci-lint, the test ID check, and the markdown check on design.md passed. dgmq9 checks the sysfs fallback, that a missing `mode` file is read as full quotas, and that the source's link is followed. It also checks the `inconsistent` file, and that 2 matching folders, a relative source, and a name of `/` or `..` are refused. dgmq9 failed with any one of those checks taken out. On this box, with reads only and without root, `/` was matched from its `/dev/mapper` link and bf7 from `/dev/sdh1`, each to its own folder in `/sys/fs/btrfs`. Both read as quotas off, which is correct.
+	- Swept: `fullQuotas` and `sysfsFullQuotas` are called only from `btrfsSizes`. Every `system` that's built in the code and tests was checked. `realSystem` points at `/sys/fs/btrfs`, the empty test system doesn't have a sysfs folder, and the stand-in points at its own temp folder. So none of the tests read the real `/sys`. design.md's `Output` was the only text about a btrfs-progs without `quota status`. The help and README don't mention quotas.
+	- Branch: a2-1-2026121419014208
+	- Commit: 0f3388e
+	- Verified: 20261214, in the verify step, dgmq9 and the new dgmqj pass, and dgmq9 fails with the sysfs fallback taken out. dgmqj fails when a `mode` other than `qgroup` is read as full quotas, when an `inconsistent` other than `1` is read as up to date, and when the source's link isn't followed. dgmqj also checks a source link with an escaped space. It also checks the warning printed when sysfs shows full quotas but `rescan -s` fails without root. In a read-only run, `btrfsSysfsDir` matched the root file system and the Btrfs file system labeled `bf7` to their own sysfs folders. The quick gate, golangci-lint, and the test ID check passed.
+	- Verified: 20261214, on vmDebARM64 with Debian 13's btrfs-progs 6.14, where `btrfs quota status` fails with `unknown token`. With full quotas on and the rescan done, `list --json` gave the snapshot a size of 4210688. That's the snapshot's exclusive byte count as it's given by `qgroup show --raw`, rather than its source's 6307840. With simple quotas on kernel 6.12, its size was `null`, and `qgroup show` didn't run.
+	- Note: 20261214, the verify step passed. Without udev, a `/dev/mapper` name can be a device node rather than a link. Such a name doesn't match any sysfs folder. Sizes are then unknown, as the decision on `btrfsSysfsDir` already says. The `qgroups` sysfs files were added in kernel 6.1, so Debian 12 has them. The item stayed open for the root run on a VM.
+	- Test case: dgmq9 `TestBtrfsQuotaSysfs`, dgmqj `TestBtrfsQuotaSysfsEdges`, plus dgmp9, which still passes.
+	- Target version: v1.0.0-alpha.1
+	- Test environment: vmDebARM64, Debian 13 arm64, kernel 6.12.117, btrfs-progs 6.14 and 7.3, scratch loop-file Btrfs as root, built from 3aa94ef.
+	- Acceptance signoff: Self-closed: The root run on a VM passed.
+	- Closed: 20261214-195713
+
+- Btrfs snapshot sizes from quotas
+	- ID: 2026121416544305
+	- Type: Feature
+	- Status: Done
+	- Priority: Avg
+	- Opened: 20261214-165443
+	- Opened by: t00mietum
+	- Parent ID: 2026121415292985
+	- Prereq IDs: 2026121416544194
+	- Target OS: Linux
+	- Version and build: v1.0.0-alpha.1
+	- Note: The plan is in design_2026121415292985.md, as child 5. Before this item, the size error said a Btrfs snapshot has a size with quotas on, which wasn't true yet.
+	- Note: 20261214, the test steps changed. A 4 MiB overwrite inside one 10 MiB file leaves its old extent shared, so the snapshot's own bytes stay 16384. The same count was shown for 2 other qgroups. Instead, 10 files of 1 MiB were written. After the snapshot, 4 of them were rewritten whole, and 2 new ones were added.
+	- Decisions:
+		- `btrfs quota status` gives the quota mode and whether a rescan is due, and doesn't need root. Sizes come from `btrfs qgroup show --raw`, which runs only when `quota status` says full quotas are on and up to date. The other way was to read sysfs directly, which needs the fsid to be matched to a mount. Reading through commands means the dry run lists every read, and the stand-in fakes each one. The cost is that a btrfs-progs without `quota status` leaves sizes unknown with full quotas on. That was filed as 2026121418515591. If that's wrong, the change is in `btrfsSizes` in `btrfs.go`.
+		- Sizes stay unknown while a rescan is due, since the numbers are wrong until the rescan ends. If that's wrong, the change is one check in `fullQuotas`.
+		- `btrfs quota rescan -s` shows whether a rescan is running. `rescan -s` runs after `qgroup show`, so a rescan that starts during `qgroup show` is caught too. Sizes are used only when `rescan -s` prints `no rescan operation in progress`. The stand-in allows only `-s` and a path, since `-w` starts a rescan. `qgroup show` also warns on stderr during a rescan, but reading that warning needs the runner to return stderr on success, and the warning's text could change. If the call to use `rescan -s` is wrong, sizes still stay unknown during a rescan, and the change is in `noRescan` in `btrfs.go`. A failed `rescan -s` after a good `qgroup show` is a warning with exit 1, since partial counts can't be ruled out.
+		- A failed `qgroup show`, or a row of its output that can't be read, is a warning with exit 1, and that file system's snapshots are still listed with sizes unknown. A failed `quota status` isn't a warning, since older btrfs-progs don't have it. A snapshot without a level 0 qgroup doesn't get a size.
+		- `list --dry-run` lists `qgroup show` for each file system, even though `qgroup show` runs only with full quotas. The `Output` section of design.md says so.
+		- The size error now says `only with full quotas on, rather than simple ones, and not while they wait for a rescan or while one runs` in place of `only with quotas on`. The `Output` section of design.md says the same.
+	- Note: 20261214, some asserts were changed. dgmkz's call count went from 10 to 13, for `btrfs quota status` on each file system. dgmm0's dry run text gained `btrfs quota status <mount>` and `btrfs qgroup show --raw <mount>` after each file system's `filesystem label` and 2 `subvolume list` lines. The Btrfs fixture's `quota status` output says quotas are off. dgmjv gained 3 refused writes, which are `quota enable`, `quota rescan`, and `qgroup create`, and none of its old cases were taken out.
+	- Verified: 20261214, `cicd/cicd.bash --backlog-run-quick`, golangci-lint, the test ID check, and the markdown checks on design.md passed. The code has checks for simple quotas, for a rescan, and for a level 0 qgroup. `qgroup show` runs only when `quota status` says full quotas are on. When a key appears twice in the `quota status` output, `fullQuotas` uses the later one, so a path in the header can't set a key. Sizes are applied to snapshots, and there's a sizes warning. dgmp8, dgmp9, or dgmpa failed with any one of those checks taken out. `qgroup show` needs root, so its layout is checked only against fixtures written from btrfs-progs' print code.
+	- Verified: 20261214, on vmDebARM64 with btrfs-progs 7.3, whose `quota status` said full accounting. `list --json` gave the snapshot a size of 4210688. That's the snapshot's exclusive byte count as it's given by `qgroup show --raw`, rather than its source's 6307840. `list` showed 4.02 MiB. While a `btrfs quota rescan` ran on quotas that were up to date, the snapshot's size was `null` in 4 of 4 tries. With simple quotas, sizes were `null` and `qgroup show` didn't run.
+	- Swept: `btrfsSnapshots` is called only by `listBtrfs`, and `listCommands` is the only dry run list. The code that reads sizes already handles known sizes from ZFS. That's `formatSize`, `--json`, and the size steps in `pick.go`. The help and README don't mention quotas. The 3 places about Btrfs sizes in design.md were updated, and the line about a delete preview under `Needs more thought` is still right.
+	- Branch: a2-1-2026121416544305
+	- Commit: 0f3388e
+	- Test case: dgmp8 `TestBtrfsQuotaSizes`, dgmp9 `TestBtrfsQuotaWarnings`, dgmpa `TestParseQuotas`, dgmpf `TestBtrfsQuotaRescanRunning`, plus dgmkz, dgmm0, dgmm1, and dgmjv, which still pass.
+	- Note: 20261214, the verify step failed on findings row F31, at P1. `btrfs quota rescan` on quotas that are up to date zeroes every count and leaves the kernel's inconsistent flag clear. So `quota status` still said `Inconsistent: no` while the rescan ran, and `list` printed the partial counts as sizes. A `--smaller-than` then picked snapshots by those counts. The kernel sets that flag only when quotas are turned on or go wrong, and clears it when a rescan ends. `qgroup show` warns `rescan is running` on stderr, and `quota rescan -s` says so too. dgmpf `TestBtrfsQuotaRescanRunning` fails on 581652d. dgmpf passed when a trial change skipped `qgroup show` while `quota rescan -s` reported a running rescan. The `qgroup show --raw` and `quota status` fixtures match btrfs-progs' print code.
+	- Actual fix: 20261214, `btrfsSizes` runs `btrfs quota rescan -s` after `qgroup show`, and uses sizes only when no rescan is running. The first try used `quota status`'s `Inconsistent` flag as the only sign that counts were stale, but the kernel leaves that flag clear during a rescan of quotas that were up to date. Findings F31 is fixed.
+		- Note: 20261214, some asserts were changed. dgmm0's dry run text gained `btrfs quota rescan -s <mount>` after each file system's `qgroup show`. In dgmp8, `rescan -s /` now reports no rescan, and the test checks that `rescan -s` runs only where `qgroup show` did. dgmp9 now checks that `rescan -s` doesn't run after a failed or unreadable `qgroup show`, and it gained a failed `rescan -s`. dgmpa gained `rescan -s` output. dgmjv gained 2 refused calls, which are `quota rescan -w` and `quota rescan -s -w`.
+		- Verified: 20261214, dgmpf passes on 902060f, where it failed on 581652d. It fails again with the `noRescan` check taken out, and dgmjv fails when the stand-in allows any `quota rescan`. `cicd/cicd.bash --backlog-run-quick`, golangci-lint, the test ID check, and the markdown check on design.md passed.
+		- Swept: `btrfsSizeCommands` has 2 callers, `btrfsSizes` and the dry run list in `listout.go`. Besides design.md's `Output`, the size error in `pick.go` is the only text about when a Btrfs size is known. The help and README don't mention quotas.
+		- Note: 20261214, the second verify step passed. F31 is fixed, and dgmpf passes on 902060f. Item 2026121419014208 was filed for a rescan that ends between `qgroup show` and `rescan -s`, as findings F32 at P2. The item stayed open for the root run on a VM.
+	- Test environment: vmDebARM64, Debian 13 arm64, kernel 6.12.117, btrfs-progs 6.14 and 7.3, scratch loop-file Btrfs as root, built from 3aa94ef.
+	- Acceptance signoff: Self-closed: The root run on a VM passed.
+	- Closed: 20261214-195713
+
+- Add golangci-lint to cicd/lint.bash
+	- ID: 2026121408385724
+	- Type: Task
+	- Status: Done
+	- Priority: Avg
+	- Opened: 20261214-083857
+	- Opened by: t00mietum
+	- Parent ID: 2026121415292955
+	- Prereq IDs: 2026121317563477
+	- Version and build: v1.0.0-alpha.1
+	- Requirements:
+		- Run golangci-lint over `source/` in `cicd/lint.bash`, so its errcheck runs in every gate.
+		- golangci-lint is installed in `~/.go/bin`, but isn't on PATH everywhere. Have the script find it there or skip it with a warning, and never fail silently.
+		- Fix or pin what it reports now, such as the QF1001 hint in `args.go`. The errcheck finding is Bug 2026121317563477.
+	- Progress log:
+		- 20261214: `cicd/cicd.bash` runs `cicd/lint.bash` as its lint step, so adding golangci-lint there puts it in every run.
+	- Done: `cicd/lint.bash` runs golangci-lint over `source/` with the run's job count, after `go vet`. It looks on PATH, then in GOBIN, GOPATH's bin, and `~/.go/bin`. `fGoToolPath` was moved from `cicd.bash` to `config.bash` so both scripts find tools the same way. README's dev setup lists golangci-lint.
+	- Decisions:
+		- A missing golangci-lint fails the lint step, with the `go install` line for the recorded version, rather than skipping with a warning as the requirement says. A missing shellcheck already fails the lint step the same way, and a skip would let a gate pass without errcheck. If that's wrong, the change is one line in `lint.bash`. The cost is that lint fails on a fresh clone until the tool is installed.
+		- The version is pinned the way the other Go tools are, as `golangci-lint=v2.12.2` in `GO_TOOL_VERSIONS`. The lint step compares the installed version with that pin and warns when they differ, and `lint.bash` reads it from there through `fGoToolWant` for the install line. The version was already recorded, so there's nothing new to keep in step.
+		- The golangci-lint run uses its default linters, without a `.golangci.yml`. The tree already passes them, and the QF1001 hint was fixed earlier in the round.
+	- Verified: 20261214, `cicd/cicd.bash --backlog-run-quick` passed, and golangci-lint reported 0 issues. A planted `os.Remove` whose error was dropped failed lint with errcheck. With golangci-lint off PATH and out of every Go bin folder, lint failed with the install line. With it off PATH but in `~/.go/bin`, lint found it and passed.
+	- Swept: `fGoToolPath` is called by `fStageLint` in `cicd.bash`, and now by `lint.bash`. `cicd.bash` sources `config.bash`. None of the test scripts copy `cicd.bash` or `config.bash`. `lint-report.bash` already picks up a `.go:N:N:` finding line.
+	- Branch: a2-1-2026121408385724
+	- Commit: 0f3388e
+	- Test case: There's none in the Go suite, since this is a lint step. `lint.bash` failed on the planted errcheck finding, and again with the tool missing.
+	- Acceptance signoff: Self-closed: The step was seen to fail on a planted finding and on a missing tool, and the call to fail rather than skip is one line to change.
+	- Closed: 20261214-193700
+	- Target version: v1.0.0-alpha.1
+	- Verified: 20261214, in the verify step, the quick gate passed, and golangci-lint reported 0 issues. With golangci-lint off PATH, `lint.bash` found it in GOBIN, in GOPATH's bin, in the first entry of a GOPATH list, and in `~/.go/bin`. It failed with the install line when the tool wasn't in any of them. A dropped `os.Remove` error failed lint, both in a plain file and in a test file, and lint passed again once the dropped errors were gone. A golangci-lint on PATH that exits non-zero failed lint. `cicd.bash --backlog-run-quick lint` failed its lint step with the tool missing.
+	- Note: 20261214, the verify step passed. Failing rather than skipping fits the house rule that a gate must never pass on nothing, and shellcheck does the same. staticcheck and markdownlint still skip with a warning in `cicd.bash`, so the tools differ. There's a `Check:` entry for that difference. Item 2026121419384600 was filed for a golangci-lint v1 on PATH, which fails lint with only an unknown flag error. It's findings F34, at P2.
+
+- install --dry-run and uninstall --dry-run
+	- ID: 2026121415293045
+	- Type: Feature
+	- Status: Done
+	- Priority: Avg
+	- Opened: 20261214-152930
+	- Opened by: t00mietum
+	- Parent ID: 2026121415292955
+	- Target OS: Linux
+	- Version and build: v1.0.0-alpha.1
+	- Requirements:
+		- `install --dry-run` prints the block it would add to root's crontab, with its markers, as set out under `Cron entry` in design.md.
+		- `uninstall --dry-run` says it would remove what's between the markers.
+		- Neither reads the crontab, since that needs root.
+		- Without `--dry-run`, both still say they aren't built yet.
+	- Decisions:
+		- The markers are `# BEGIN tuksnap` and `# END tuksnap`, with a comment line inside that says install added the block and uninstall removes it. Short exact lines are easy to match, and the comment stays with the block. Nothing installs the block yet, so a marker is one constant to change now. After a release, a changed marker leaves the installed blocks unmatched. The markers have a `Check:` entry.
+		- The entry runs `/usr/local/sbin/tuksnap`, since `install.bash` always puts it there and cron's PATH is short. The running binary's own path was turned down, since a dev build or test path would end up in cron. If tuksnap ever installs elsewhere, the path is one constant to change.
+		- A dry run prints its lines even with `--quiet`, since that's all it's for. `uninstall --dry-run` prints the 2 markers, and both commands say a dry run doesn't read the crontab. The wording is cheap to change in `cronDryRunText`.
+		- `Cron entry` in design.md also calls for finding zfs-auto-snapshot's cron files. That's left for the real install in Plan step 3, since this item's requirements don't include it.
+	- Branch: a2-1-2026121415293045
+	- Commit: 0f3388e
+	- Test case: dgmj4 `TestCronDryRun`, dgmj7 `TestCronBlockMatchesDesign`, dgmj8 `TestCronTextOnlyOnInstall`.
+	- Verified: 20261214, the quick gate, staticcheck, and `go test` passed. dgmj4 failed with the dry-run branch in `run` taken out, and with a `crontab -l` call put in the dry run, which the stand-in `crontab` on PATH caught. golangci-lint reported only the older QF1001 in `args.go`, which is part of 2026121408385724.
+	- Verified: 20261214, every requirement was checked against a built binary too, and the quick gate, staticcheck, and golangci-lint passed with the 2 added tests. dgmj7 checks that design.md's block is the one `cronBlock` writes, and failed with a marker changed or a line taken out of design.md. dgmj8 walks every command with `-n`, and failed with the cron text printed for every command. The binary has no `os/exec` call, so a dry run can't read the crontab.
+	- Swept: `install` and `uninstall` are the only commands that touch cron. `p.dryRun` is read only in `run`, so other commands still say they aren't built yet. The help and design.md's `Common options` name the crontab lines. README's `--dry-run` line doesn't, and that was filed as 2026121416405078.
+	- Acceptance signoff: Self-closed: The requirements are pinned by dgmj4. The marker and output wording are cheap to change before a release, and have a `Check:` entry.
+	- Closed: 20261214-163810
+
+- Per-command checks
+	- ID: 2026121316111075
+	- Type: Feature
+	- Status: Done
+	- Priority: Avg
+	- Opened: 20261213-161110
+	- Opened by: t00mietum
+	- Parent ID: 2026121316111022
+	- Prereq IDs: 2026121316111049
+	- Target OS: Linux
+	- Version and build: v1.0.0-alpha.1
+	- Requirements:
+		- `delete` without a filter is an error.
+		- `create` refuses a description that starts with `tuksnap_`.
+		- Each command checks the arguments it needs, such as the snapshot that `rollback` goes back to.
+		- Refusing to roll back the running root, `/usr`, or `/var` is left for a later step, since tuksnap has to inspect the running system for that.
+	- Decisions:
+		- The description is the option `--desc[ription][=]TEXT`. In design.md an argument without a dash is a target, and a last bare argument can't be told from a second target. If that's wrong, the fix is one table entry and the help line. The option has a `Check:` entry.
+		- A description takes only letters, digits, `_`, `-`, `.`, and `:`, which ZFS and Btrfs both allow. It takes at most 222 bytes, so the whole name fits in 255. The space character, which ZFS allows, is left out. `tuksnap_` is refused whatever its case. Both limits are cheap to change in `checkDesc`.
+		- `rollback` takes exactly one target, the snapshot. `create` needs at least one. `auto`, `prune`, `install`, and `uninstall` don't take any, since their targets come from the config, and allowing a target later is cheaper than taking one away. An empty target is an error on every command.
+		- `delete` needs a filter that picks snapshots, so `-i`, a bracket, or `--explain` alone doesn't count, and `delete --explain` without one is an error. The check that each option is allowed on its command still comes first, so its error is the one printed. The filter rule is cheap to change.
+	- Note: Refusing to roll back the running root, `/usr`, or `/var` is left for step 5 of the Plan, since tuksnap has to inspect the running system for that. On 20261214, existing asserts were changed for lines that are now errors. In dgk64, each command was given the least it needs, such as `create tank` and `rollback tank@x`, and the line with targets after `--` was changed to use `list` in place of `rollback`. In dgk65, `-force rollback` and `rollback -force` got a snapshot. In dgk69, `rollback` and `create` got a target. dgk6h's grouping lines that pass were changed to use `list` in place of `delete`. Everything else those tests check is unchanged.
+	- Branch: alpha1-1-2026121316111075
+	- Commit: 51692ed, 35f6fe8
+	- Test case: dgk74 `TestCommandArgs`, dgk75 `TestDescription`, dgk7e `TestDeleteNeedsAPickingFilter`, dgk7f `TestEmptyTargetEveryCommand`, plus dgk64, dgk65, dgk68, dgk69, and dgk6h.
+	- Verified: 20261214, `cicd/lint.bash`, `go test ./...`, and staticcheck passed. dgk74 or dgk75 failed with each of 7 checks taken out, one at a time. They're the `tuksnap_` check that ignores case, the call to `checkCommand`, the empty target check, the `--explain` exclusion in the delete check, the one-snapshot limit, the length limit, and the character set.
+	- Swept: Every command in `commands` has a case in `checkCommand` or takes any number of targets, as `list` does. `p.targets` is read only there. Every option with a scope other than `anyCommand` is checked in the scope loop.
+	- Verified: 20261213, on 35f6fe8, `cicd/lint.bash`, `go test ./...`, and staticcheck passed, and every point in the round's plan for this item was checked, with a built binary too. dgk7e walks the option table, so every filter option that doesn't take a value fails alone on `delete`, and every one that takes a value passes. It failed with any filter counted as one that picks. dgk7f puts an empty target on every command, after `--` too. It failed with the empty target check taken out.
+	- Acceptance signoff: Self-closed: Every point in the round's plan for this item passed a check. The calls in Decisions are each cheap to change, and `--desc` has its own `Check:` entry.
+	- Note: 20261214, JC turned down `--desc`, then went back to it the same day. The rest of the `--desc` change is in 2026121408385232.
+	- Closed: 20261213-174037
+
+- A target that picks 2 datasets or subvolumes with one name lists the same name twice
+	- ID: 2026121419104168
+	- Type: Bug
+	- Status: Done
+	- Severity: Low
+	- Opened: 20261214-191041
+	- Opened by: t00mietum
+	- Related IDs: 2026121418425717
+	- Target OS: Linux
+	- Version and build: v1.0.0-alpha.1
+	- Steps to reproduce: Have a Btrfs file system labeled `tank` beside a ZFS pool named `tank`, or 2 unlabeled Btrfs file systems that each have `@data`. Run `tuksnap list tank` or `tuksnap list @data`.
+	- Incorrect behavior: The error says the target picks `tank` and `tank`, or `@data` and `@data`, since `foundNames` tells entries with one name apart only for snapshots.
+	- Expected behavior: The error tells the 2 apart, such as by where each is mounted or by its file system type.
+	- Reproduced: 20261214, dgmn7 `TestTopLevelAndHiddenEdges` asserts `tank` and `tank`, and `@data` and `@data`. dgmmn `TestBtrfsTargetEdges` asserts `tank` and `tank`. Confirmed.
+	- Estimated effort: Low
+	- Origin: `foundNames` in `pick.go`, from 86248d3. It was seen while fixing 2026121418425717. Findings F33. Severity P3.
+	- Note: The fix changed those asserts. In dgmmn, a trial fix that added each dataset's first path gave `tank at /tank and tank`, since that Btrfs `tank` had no path. So a file system type might be needed too.
+	- Actual cause: `foundNames` added a path or a source only for snapshots, so datasets with one name read the same.
+	- Actual fix: A dataset that comes up twice now gets its file system type and its first path, such as `tank (zfs) at /tank and tank (btrfs) at /mnt/my disk`. Findings F33 is fixed.
+	- Decisions: The type is always added, even when the types match, so the wording has one form. A dataset without a path shows only its type. Datasets of one type without paths would still read alike, but that takes 2 unmounted, unlabeled file systems. The wording is cheap to change in `foundNames`.
+	- Verified: 20261214, dgmpr, dgmn7, and dgmmn fail on the old `foundNames`, which printed the name twice, and pass after. `cicd/cicd.bash --backlog-run-quick`, golangci-lint, and the test ID check passed.
+	- Swept: `foundNames` is called from `resolveTargets` and `createDatasets`, and both get the dataset wording. Every assert on an error about a shared name in the tests was updated.
+	- Branch: a2-1-2026121419104168
+	- Commit: 0f3388e
+	- Test case: dgmpr TestFoundNamesTellApart, dgmn7 TestTopLevelAndHiddenEdges, dgmmn TestBtrfsTargetEdges
+	- Acceptance signoff: Self-closed: It matches the expected behavior, and the wording is cheap to change.
+	- Closed: 20261214-193800
+	- Note: 20261214, asserts were changed. dgmmn's `tank` error went from `tank and tank` to `tank (zfs) at /tank and tank (btrfs)`. dgmn7's `tank` error went to `tank (zfs) at /tank and tank (btrfs) at /mnt/my disk`. Its 2 `@data` errors went to `@data (btrfs) at /mnt/bf7top/@data and @data (btrfs) at /mnt/my disk/@data`. dgmmn's `@data` check went from `@data and @data` to `@data (btrfs) and @data (btrfs) at /mnt/my disk/@data`.
+	- Target version: v1.0.0-alpha.1
+
+- A target that picks 2 snapshots with one name, neither with a path, lists the same name twice
+	- ID: 2026121418425717
+	- Type: Bug
+	- Status: Done
+	- Severity: Low
+	- Opened: 20261214-184257
+	- Opened by: t00mietum
+	- Related IDs: 2026121418293138
+	- Target OS: Linux
+	- Version and build: v1.0.0-alpha.1
+	- Steps to reproduce: Have a snapshot named `@home@x` at the top level outside bsnaps, and the bsnaps snapshot `@home@x`. Neither is reachable through a mount. Run `tuksnap list @home@x`.
+	- Incorrect behavior: The error says the target picks `@home@x` and `@home@x`, since `foundNames` adds only a path to tell the 2 apart.
+	- Expected behavior: The error tells the 2 apart, such as by the source subvolume when there's no path.
+	- Reproduced: 20261214, `foundNames` on 2 pathless snapshots named `@home@x` gave the same name twice on 2aa1fb6.
+	- Origin: Confirmed. `foundNames` in `pick.go`, from 86248d3. Findings F29.
+	- Actual cause: `foundNames` added only a path to a name that came up twice, so 2 snapshots without one read the same.
+	- Actual fix: A snapshot without a path now gets `from` and its source, plus `outside bsnaps` when it's outside bsnaps. Findings F29 is fixed.
+	- Decisions: Datasets or subvolumes that share a name are left as they are, since this item is about snapshots and doesn't cover the dataset asserts. They were filed as 2026121419104168. Pathless snapshots that share a name and a source on 2 unlabeled file systems still read the same, but that's rare. That case has a `Check:` entry.
+	- Verified: 20261214, dgmpr and dgmnt fail on the old `foundNames` and pass after. `cicd/cicd.bash --backlog-run-quick`, golangci-lint, and the test ID check passed.
+	- Verified: 20261214, in the verify step, dgmpr and dgmnt fail with `foundNames` adding only a path, and pass on 3635604. The quick gate, golangci-lint, and the test ID check passed.
+	- Swept: `foundNames` is called from `resolveTargets` and `createDatasets`. `createDatasets` only calls it for ZFS, where snapshot names are unique. The dataset case is 2026121419104168.
+	- Branch: a2-1-2026121417103858
+	- Commit: 0f3388e
+	- Test case: dgmpr TestFoundNamesTellApart, dgmnt TestSnapshotNameClashTarget
+	- Acceptance signoff: Self-closed: It matches the expected behavior, and dgmpr failed before the fix. The wording is cheap to change and has a `Check:` entry.
+	- Closed: 20261214-191055
+	- Note: 20261214, one assert was changed. dgmnt's error went from `... and @home@x.` to `... and @home@x from @etc~opt outside bsnaps.`
+
+- A repeated --config or --desc is named by its long form, rather than as typed
+	- ID: 2026121317435480
+	- Type: Bug
+	- Status: Done
+	- Severity: Low
+	- Opened: 20261213-174354
+	- Opened by: t00mietum
+	- Parent ID: 2026121415292955
+	- Target OS: Linux
+	- Version and build: v1.0.0-alpha.1
+	- Steps to reproduce: `tuksnap create tank -description=a -description=b`
+	- Incorrect behavior: The error says `--desc is given twice`. Every other argument error names the option as it was typed.
+	- Expected behavior: The error names the second spelling as typed, such as `-description`.
+	- Reproduced: Yes, 20261213, with `tuksnap create tank -description=a -description=b`. Confirmed.
+	- Origin: alpha1-1, commit 314be9b for `--desc` and a5b7a02 for `--config`. Findings row F3.
+	- Estimated effort: Low
+	- Note: It was found in the alpha1-1 fixup pass. Severity P3.
+	- Prereq IDs: 2026121408385232
+	- Actual cause: `parseArgs` printed fixed long forms for a repeated `--config` or `--desc`. The `--names and --json can't go together` error and the `-r takes in what's under each target` error did the same.
+	- Actual fix: `parseArgs` records each option's first spelling as typed, in `p.typed`. The repeat error names the second spelling, and the errors for `--names` with `--json` and for `-r` name theirs. `p.typed` replaced `descArg`.
+	- Verified: 20261214, the new cases in dgk66, dgk74, and dgmhd failed before the fix and pass after. The quick gate passed.
+	- Verified: 20261214, in the verify step, the `--config` and `--desc` cases in dgk66 and dgk74 failed with the fixed names put back, and pass with the fix.
+	- Swept: Every `p.fail` in `args.go` was checked. The rest already name the option as typed, or name no option. The filter errors in `filters.go` name the canonical form, and that was filed as 2026121416295208.
+	- Branch: a2-1-2026121317491432
+	- Test case: dgk66 TestParseErrors, dgk74 TestCommandArgs, and dgmhd TestCreateAndStart, with the -config, -description, -desc, and -json -names cases. They failed before the fix and pass after.
+	- Acceptance signoff: Self-closed: It matches the expected behavior, and tests that failed before the fix pin it.
+	- Closed: 20261214-163000
+	- 20261214: The prereq was added, since 2026121408385232 rewrites most of args.go.
+	- Note: 20261214, asserts were changed. dgk74's error for `--desc a --description b` went from `--desc is given twice` to `--description is given twice`. dgmhd's error for `delete --all --recursive` went from `-r takes in what's under each target, ...` to `--recursive takes in what's under each target, ...`. dgk69 now clears `p.typed` in place of `descArg`.
+	- Commit: 0f3388e
+
+- A filter error names an option by its long form, such as --or for -o
+	- ID: 2026121416295208
+	- Type: Bug
+	- Status: Done
+	- Severity: Low
+	- Opened: 20261214-162952
+	- Opened by: t00mietum
+	- Parent ID: 2026121415292955
+	- Related IDs: 2026121317435480
+	- Target OS: Linux
+	- Version and build: v1.0.0-alpha.1
+	- Steps to reproduce: `tuksnap list -o --older-than 1d`
+	- Incorrect behavior: The error says `--or needs a filter before it`. Errors from the filter checks in `filters.go` name each option by its canonical name, since `filterArg` doesn't store the spelling. The errors in `args.go` name the option as typed.
+	- Expected behavior: The error names `-o`, as typed.
+	- Reproduced: 20261214, dgk6h asserts that message for that line. Confirmed.
+	- Estimated effort: Low
+	- Origin: alpha1-1, the filter checks. Findings row F11. Severity P3.
+	- Note: dgk6h asserts the long forms in several cases, so the fix changes those asserts.
+	- Note: 20261214, asserts were changed. In dgk6h, 8 cases now expect the spelling as typed, such as `-o needs a filter before it` for `-o --older-than 1d`, and `--inc-r` in place of `--inc-regex`. Its 9 bracket cases went from `a [ ]`, `a [ or --begin-group`, and `a ] or --end-group` to the bracket as typed. Its list of expected steps gained each step's spelling as typed. dgk65's `filterArg` list gained each spelling. dgk69 now compares with the spellings cleared, and dgk6p's `clearImplicit` clears them, since `--explain` prints long forms.
+	- Actual cause: `filterArg` stored only the canonical name. So the checks in `filters.go` couldn't print the spelling, and neither could the size and value errors in `pick.go`.
+	- Actual fix: `parseArgs` now records the option as typed in `filterArg` and `filterStep`, and every filter error prints that spelling. `--explain` still prints the long forms. Findings F11 is fixed.
+	- Decisions: The bracket errors name the bracket as typed too, such as `[ ] has nothing in it` in place of `a [ ]`. A bracket after `--and` is still called a bracket. The bracket wording has a `Check:` entry. If that's wrong, the fix is the text in `filterBuilder.line`.
+	- Verified: 20261214, the changed and new dgk6h cases and dgmk5's `-larger-than` case fail on the old `filters.go` and `pick.go` and pass after. `cicd/cicd.bash --backlog-run-quick`, golangci-lint, and the test ID check passed.
+	- Verified: 20261214, in the verify step, dgk6h and dgmk5 fail with `filterStep.shown` giving the long forms, and pass on 3a56689. Another 18 lines, such as `-not -all`, `-a` alone, and `--begin-group ]`, each named the option as typed. A build printed `-o needs a filter before it` for `list -o --older-than 1d`.
+	- Swept: Every error in `filters.go` and every `optName` call were checked. `pick.go`'s 2 filter errors now use the spelling. `explainSteps` still calls `optName`, since `--explain` prints the line back in long forms.
+	- Branch: a2-1-2026121417103858
+	- Commit: 0f3388e
+	- Test case: dgk6h TestFilterGrouping, dgmk5 TestPickBracketSizeScope, plus dgk65, dgk69, and dgk6p.
+	- Acceptance signoff: Self-closed: It matches the expected behavior, and the changed asserts failed before the fix. The wording is cheap to change and has a `Check:` entry.
+	- Closed: 20261214-191055
+
+- README says --dry-run prints zfs or btrfs commands on every command, but install and uninstall print crontab lines
+	- ID: 2026121416405078
+	- Type: Bug
+	- Status: Done
+	- Severity: Low
+	- Opened: 20261214-164050
+	- Opened by: t00mietum
+	- Parent ID: 2026121415292955
+	- Related IDs: 2026121415293045
+	- Target OS: Linux
+	- Version and build: v1.0.0-alpha.1
+	- Steps to reproduce: Read the last bullet of `Manual delete` in README.md, then run `tuksnap install --dry-run`.
+	- Incorrect behavior: README says `--dry-run` prints the `zfs` or `btrfs` commands on every command. `install` and `uninstall` print the crontab lines instead, as design.md's `Common options` and the help now say.
+	- Expected behavior: README's line names the crontab lines for `install` and `uninstall` too. Or the line is moved out of `Manual delete` and covers every command.
+	- Estimated effort: Low
+	- Origin: It was found in the verify step of 2026121415293045. The README line is older than that item, which changed what the dry run prints. Findings row F13.
+	- Actual fix: README's last bullet under `Manual delete` now names the crontab lines for `install` and `uninstall`. The same line in design.md's `Common options` already did. Findings F13 is fixed.
+	- Test case: None, since it's a doc line. README.md passed the markdown checks.
+	- Branch: a2-1-2026121416405078
+	- Acceptance signoff: Self-closed: It's a mechanical doc fix.
+	- Closed: 20261215-031800
+	- Commit: 0f3388e
+
+- list puts tank/home-old between tank/home and tank/home/user
+	- ID: 2026121417103870
+	- Type: Bug
+	- Status: Done
+	- Severity: Low
+	- Opened: 20261214-171038
+	- Opened by: t00mietum
+	- Parent ID: 2026121415292955
+	- Related IDs: 2026121416543232
+	- Target OS: Linux
+	- Version and build: v1.0.0-alpha.1
+	- Steps to reproduce: `tuksnap list`, with datasets `tank/home`, `tank/home-old`, and `tank/home/user`.
+	- Incorrect behavior: The table sorts by source as plain text, and `-` comes before `/`. So a sibling whose name starts the same splits a dataset from its children.
+	- Expected behavior: A dataset's children follow it in the same order as `zfs list`. The name is compared one `/` part at a time.
+	- Reproduced: 20261214, a probe of `sortSnapshots` gave `tank/home`, `tank/home-old`, `tank/home/user`. Confirmed.
+	- Estimated effort: Low
+	- Origin: a2-1, commit df1f133. Findings row F17. Severity P3.
+	- Actual cause: `sortSnapshots` compared sources as plain text, and `-` sorts before `/`.
+	- Actual fix: `compareParts` compares a source one `/` part at a time, so what's under a dataset follows it. The `list` line under `Output` in design.md says so. Findings F17 is fixed.
+	- Verified: 20261214, dgmpq fails with a plain text compare and passes after. `cicd/cicd.bash --backlog-run-quick` and golangci-lint passed.
+	- Verified: 20261214, in the verify step, dgmpq fails with a plain text compare and passes on 80bf0e1. A read-only run of a build listed 29 ZFS sources in the same order as `zfs list`.
+	- Swept: `sortSnapshots` is the only sort in the code. Its last tiebreak is the whole snapshot name. Names with the same source differ only after the `@`, so plain text order is right for that tiebreak.
+	- Branch: a2-1-2026121417103858
+	- Commit: 0f3388e
+	- Test case: dgmpq TestSortKeepsChildrenTogether
+	- Acceptance signoff: Self-closed: It matches the expected behavior, and dgmpq failed before the fix.
+	- Closed: 20261214-191055
+
+- list --dry-run --type btrfs says there's no ZFS on a box that has it
+	- ID: 2026121417103881
+	- Type: Bug
+	- Status: Done
+	- Severity: Low
+	- Opened: 20261214-171038
+	- Opened by: t00mietum
+	- Parent ID: 2026121415292955
+	- Related IDs: 2026121416543232
+	- Target OS: Linux
+	- Version and build: v1.0.0-alpha.1
+	- Steps to reproduce: `tuksnap list -n --type btrfs`, on a system with ZFS and no mounted Btrfs.
+	- Incorrect behavior: It prints `Wouldn't run any commands, since there's no ZFS or mounted Btrfs to read.`
+	- Expected behavior: The reason names what `--type` left out, or says only that nothing would run. dgmk0 pins the current text, so its assert changes with the fix.
+	- Reproduced: 20261214, on a system with ZFS. Confirmed.
+	- Estimated effort: Low
+	- Origin: a2-1, commit df1f133. Findings row F18. Severity P3.
+	- Actual cause: `dryRunText` had one message for an empty dry run, whatever `--type` was set to.
+	- Actual fix: `dryRunText` takes the kind that `list` reads and names only that kind. The message says `no mounted Btrfs` for `--type btrfs`, and `no ZFS` for `--type zfs`. Findings F18 is fixed.
+	- Decisions: The text names what `list` looked for rather than what `--type` left out, which is shorter and says nothing the user didn't type. The text has a `Check:` entry. If that's wrong, the fix is one switch in `dryRunText`.
+	- Verified: 20261214, dgmk0, dgmjt, and dgmm0 fail on the old `listout.go` and pass after. `cicd/cicd.bash --backlog-run-quick` and golangci-lint passed.
+	- Verified: 20261214, in the verify step, dgmk0, dgmjt, and dgmm0 fail with the kind switch in `dryRunText` skipped, and pass on b9c2feb.
+	- Swept: `dryRunText` has one caller, `runList`. `create`'s dry run has its own text. `emptyListText` in the tests now picks the text by kind.
+	- Branch: a2-1-2026121417103858
+	- Commit: 0f3388e
+	- Test case: dgmk0 TestListTargetsAndFilters, dgmjt TestListDryRun, dgmm0 TestListBtrfsCommands
+	- Acceptance signoff: Self-closed: It matches the expected behavior, the changed asserts failed before the fix, and the wording is one constant.
+	- Closed: 20261214-191055
+	- Note: 20261214, asserts were changed. dgmk0's `list -n --type btrfs --inc x`, dgmjt's `list -n --type btrfs`, and dgmm0's `no btrfs` case went from `no ZFS or mounted Btrfs` to `no mounted Btrfs`. dgmjt gained `list -n --type zfs` with the `zfs` stand-in dropped, which gives `no ZFS`. `emptyListText` now gives the text for the kind.
+
+- design.md lists a mounted Btrfs snapshot as a delete warning, which list no longer shows
+	- ID: 2026121417462568
+	- Type: Task
+	- Status: Done
+	- Priority: Low
+	- Opened: 20261214-174625
+	- Opened by: t00mietum
+	- Related IDs: 2026121416544083
+	- Version and build: v1.0.0-alpha.1
+	- Estimated effort: Low
+	- Note: `Manual delete`'s warnings include a Btrfs snapshot that's mounted. `Other snapshot tools` now says a mounted snapshot subvolume is listed as a subvolume rather than a snapshot, so delete never sees one. Drop `it's mounted` from that warning, or say which rule wins. Findings F21.
+	- Decisions: The words `it's mounted` were dropped from the Btrfs warning in `Manual delete`. `Other snapshot tools` says a mounted snapshot subvolume is listed as a subvolume, so `delete` never sees one. That's cheap to undo.
+	- Branch: a2-1-2026121416405078
+	- Test case: None, since it's a doc line. design.md passed the markdown checks.
+	- Acceptance signoff: Self-closed: It's a mechanical doc fix. Findings F21 is fixed.
+	- Closed: 20261215-031800
+	- Commit: 0f3388e
+
+- buildFilters checks for a leftover ] that expr already refuses, so the check never runs
+	- ID: 2026121317492891
+	- Type: Task
+	- Status: Done
+	- Priority: Low
+	- Opened: 20261213-174840
+	- Opened by: t00mietum
+	- Parent ID: 2026121415292955
+	- Related IDs: 2026121316111062, 2026121408385232
+	- Target OS: Linux
+	- Version and build: v1.0.0-alpha.1
+	- Requirements: Take out the check after `b.expr(false)` in `buildFilters`. `expr` already returns an error for a `]` outside a bracket, and otherwise reads to the end.
+	- Reproduced: 20261213, on 82528c9. The tests passed 3 times with a panic in place of that check. Confirmed.
+	- Estimated effort: Low
+	- Origin: alpha1-1, commit 76a1500. Findings row F6. Code Review 20261213 item 3.
+	- Note: Severity P3. It's dead code.
+	- Note: The filter rework in 2026121408385232 changes `buildFilters`. If the check is gone after it, this closes as Moot.
+	- Prereq IDs: 2026121408385232
+	- Actual fix: The check was taken out. The filter rework had kept it, so this item wasn't moot. `line` reads to the end, or fails on a stray `]` at the top level.
+	- Verified: 20261214, the tests passed with a panic in place of the check, then the quick gate passed with it taken out.
+	- Swept: `buildFilters` is the only caller of `line(false)`. Inside a bracket, `line` returns at its `]`, and `step` moves past it.
+	- Branch: a2-1-2026121317491432
+	- Test case: dgk6h `TestFilterGrouping`. Its cases with a stray `]` still get `] doesn't have a [ or --begin-group before it` from `line`.
+	- Acceptance signoff: Self-closed: The dead code was taken out, and the tests for the stray `]` error still pass.
+	- Closed: 20261214-162849
+	- Commit: 0f3388e
+	- 20261214: The prereq was added, since 2026121408385232 rewrites buildFilters and may make this one moot.
+
+- delete's error for a missing filter says it never takes every snapshot, but --inc '*' does
+	- ID: 2026121317492880
+	- Type: Bug
+	- Status: Moot
+	- Severity: Low
+	- Opened: 20261213-174840
+	- Opened by: t00mietum
+	- Parent ID: 2026121415292955
+	- Related IDs: 2026121316111075
+	- Target OS: Linux
+	- Version and build: v1.0.0-alpha.1
+	- Steps to reproduce: `tuksnap delete`, then `tuksnap delete --exc nomatch --explain`
+	- Incorrect behavior: The first says `delete` needs a filter, `so it never takes every snapshot`. The second passes and picks every snapshot, as `--inc '*'` and `--older-than 0d` would.
+	- Expected behavior: The message says what the check is for, such as stopping a bare delete typed by mistake, and doesn't promise more.
+	- Reproduced: 20261213, on 82528c9. Confirmed.
+	- Estimated effort: Low
+	- Origin: alpha1-1, commit 314be9b. Findings row F5. Code Review 20261213 item 2.
+	- Note: Severity P3. In design.md, the delete preview warns when a delete would take every snapshot of a dataset, so the check isn't meant to stop that.
+	- Note: 20261214, it was still seen on `dev` at ad526a9. The start rule in 2026121408385232 replaces this check, and that item now says what its error has to say.
+	- Test case: None here. The new error is tested with the start rule in 2026121408385232.
+	- Acceptance signoff: Self-closed: It's moot, and was folded into 2026121408385232.
+	- Superseded by ID: 2026121408385232
+	- Closed: 20261214-153841
 
 ## Template
 
