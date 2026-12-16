@@ -83,7 +83,7 @@ Items are sorted as the notes in [Template](#template) say. A milestone is a Tas
 		- Hold each box through the shared host lock while it's in use, and put a VM back the way it was found.
 		- Report a box that isn't there as a SKIP with a warning, rather than failing the run.
 	- Note: Until tuksnap touches the system, a cross-build and the tests are enough on each box.
-	- Note: For beta.1 this item needs only Linux arm64. The other OSes are added in step 8 of the Plan in design.md.
+	- Note: For beta.1 this item needs only Linux arm64. The other OSes are added in step 7 of the Plan in design.md.
 
 - list reads a Btrfs file system through its first mount, even where a later mount hides it
 	- ID: 2026121420065356
@@ -94,13 +94,13 @@ Items are sorted as the notes in [Template](#template) say. A milestone is a Tas
 	- Opened by: t00mietum
 	- Related IDs: 2026121417594753, 2026121416544083
 	- Target OS: Linux
-	- Version and build: v1.0.0-alpha.2
+	- Version and build: v1.0.0-alpha.1
 	- Steps to reproduce: Mount a Btrfs at /mnt/x and one of its subvolumes at /srv/data, then mount a second Btrfs at /mnt/x, and run tuksnap list.
 	- Incorrect behavior: All the btrfs calls for the first file system run on /mnt/x, which is now the second one. So the first one's snapshots are missing. The second one's are listed twice, so a target on them fails with an error that it picks more than one. With something other than Btrfs mounted on top, the first file system gets a warning and exit 1, even though it could be read through /srv/data.
 	- Expected behavior: Each file system is read through a mount where it's visible, and gets a warning only when it doesn't have one.
 	- Reproduced: 20261214, with the stand-in's mountinfo, on a2-1 at 1f4295b.
 	- Estimated effort: Low
-	- Target version: v1.0.0-alpha.3
+	- Target version: v1.0.0-alpha.2
 	- Origin: Confirmed. Commit 59790df added btrfsCommands on the first mount, and f007216 added the size calls the same way. The fix for hidden mounts in 2026121417594753 changed what a path picks, but not where the reads run. It's row F44 in the findings.
 	- Sweep: btrfsCommands and btrfsSizeCommands in btrfs.go, and the warnings in listBtrfs that name the first mount.
 	- Note: A fix could run the reads through the first mount whose mount point still shows that file system. That would also stop the reads from running on another file system. seenThrough already checks whether a mount point still shows a file system.
@@ -123,7 +123,7 @@ Items are sorted as the notes in [Template](#template) say. A milestone is a Tas
 		- Run govulncheck in every full run.
 		- Make a demo GIF of the CLI, with a plain script of what it shows.
 	- Note: Fuzzing is in 2026121317563488, the leak checks are in 2026121317563498, and golangci-lint is in 2026121408385724.
-	- Note: For beta.1, the Linux x86_64 release build is needed. The macOS and FreeBSD builds are added in step 8 of the Plan in design.md.
+	- Note: For beta.1, the Linux x86_64 release build is needed. The macOS and FreeBSD builds are added in step 7 of the Plan in design.md.
 	- Progress log:
 		- 20261215: A plain run now dogfoods into `~/.local/bin/tuksnap_versions/`, and links `dogfood_tuksnap` to the newest build. The dogfood script is still to do.
 
@@ -135,10 +135,10 @@ Items are sorted as the notes in [Template](#template) say. A milestone is a Tas
 	- Opened: 20261214-201406
 	- Opened by: t00mietum
 	- Related IDs: 2026121420073337
-	- Version and build: v1.0.0-alpha.2
+	- Version and build: v1.0.0-alpha.1
 	- Requirements: Make `Targets` in design.md say how a path target is compared. A trailing or doubled slash and a `.` are dropped, and a `..` removes the part before it as text, without following links. So /tank/x/.. picks /tank even where /tank/x doesn't exist. Make the line that says a target is read as typed say that it's about patterns.
 	- Estimated effort: Low
-	- Target version: v1.0.0-alpha.3
+	- Target version: v1.0.0-alpha.2
 	- Origin: Confirmed. On the test stand-in, list and create -n with /tank/x/.. both picked tank. Commit 561bfda added the cleaning in matchTarget and left design.md as it was. In the fix's backlog item, a note says the rule that a target is read as typed is about patterns, but design.md doesn't say so. It's item 1 of code review a2-2, and row F46 in the findings.
 	- Note: The call on `..` is recorded as a decision on 2026121420073337. This item is only to write it down in design.md, so taht a later reviewer doesn't take the cleaning for a break from the rule that a target is read as typed.
 
@@ -214,13 +214,13 @@ Items are sorted as the notes in [Template](#template) say. A milestone is a Tas
 	- Opened by: t00mietum
 	- Related IDs: 2026121417594753
 	- Target OS: Linux
-	- Version and build: v1.0.0-alpha.2
+	- Version and build: v1.0.0-alpha.1
 	- Steps to reproduce: With a ZFS dataset mounted at /tank/home, run tuksnap list /tank/home/ or tuksnap create -n /tank/home/. The shell's tab completion adds the slash.
 	- Incorrect behavior: list says nothing is named "/tank/home/", and create says no ZFS dataset is mounted there. /tank//home fails the same way. The same path without the slash works.
 	- Expected behavior: A path target is cleaned before it's compared, so /tank/home/ and /tank//home pick what /tank/home does.
 	- Reproduced: 20261214, with the stand-in on a2-1 at 1f4295b.
 	- Estimated effort: Low
-	- Target version: v1.0.0-alpha.3
+	- Target version: v1.0.0-alpha.1
 	- Origin: Confirmed. Path targets were added in be79b86 and compared as typed. Btrfs path targets were added the same way in 7f9dc89. The earlier rounds didn't catch it. It's row F45 in the findings.
 	- Sweep: matchTarget in pick.go, which both list and create use. An error that quotes the target can keep it as typed.
 	- Note: Under Targets in design.md, a target is read as typed. That rule is about patterns. A path target isn't a pattern, so cleaning it doesn't change the rule.
@@ -248,7 +248,7 @@ Items are sorted as the notes in [Template](#template) say. A milestone is a Tas
 	- Opened by: t00mietum
 	- Related IDs: 2026121416544194
 	- Target OS: Linux
-	- Version and build: v1.0.0-alpha.2
+	- Version and build: v1.0.0-alpha.1
 	- Steps to reproduce: Mount a Btrfs file system's top level, as with a plain mount of the disk, then run tuksnap list -r on its mount point.
 	- Incorrect behavior: The error says nothing is named there. The `btrfs subvolume list` command never prints the top level, so a target can't name it as a subvolume.
 	- Expected behavior: The path picks the top level, as Targets in design.md says for a subvolume that's mounted there, and -r takes in everything on that file system.
@@ -276,7 +276,7 @@ Items are sorted as the notes in [Template](#template) say. A milestone is a Tas
 	- Acceptance signoff: Self-closed, since the root run on a VM passed.
 	- Closed: 20261214-195713
 
-- Milestone - v1.0.0-alpha.2, the new syntax, list on ZFS and Btrfs, and a dry run of create, install, and uninstall
+- Milestone - v1.0.0-alpha.1 part 2, the new syntax, list on ZFS and Btrfs, and a dry run of create, install, and uninstall
 	- ID: 2026121415292955
 	- Type: Task
 	- Status: Done
@@ -284,14 +284,15 @@ Items are sorted as the notes in [Template](#template) say. A milestone is a Tas
 	- Opened: 20261214-152930
 	- Opened by: t00mietum
 	- Target OS: Linux
-	- Version and build: v1.0.0-alpha.2
+	- Version and build: v1.0.0-alpha.1
 	- Requirements:
-		- The milestone is meant to be quick. It's step 2 of the Plan in design.md.
+		- The milestone is meant to be quick. It's step 1 of the Plan in design.md, with part 1.
 		- Every option that was settled on 20261214 parses as design.md says. That's built in 2026121408385232.
 		- `list` works on ZFS and Btrfs, with every filter and output option.
 		- `--dry-run` works on `create` with ZFS targets, and on `install` and `uninstall`.
 		- Any other command still says it isn't built yet, `--dry-run` or not.
-		- The small open bugs from alpha.1, and golangci-lint in the lint step, go in too.
+		- The small open bugs from part 1, and golangci-lint in the lint step, go in too.
+	- Note: 20261215: Part 1 was never published, so both parts go out together as v1.0.0-alpha.1.
 	- Progress log:
 		- 20261214: JC added Btrfs to `list`, and OK'd `list --dry-run` printing the commands without running them.
 	- Test case: Its children's: 2026121416203287: dgk6j TestExplain, with create --type zfs tank --explain, create tank --type zfs --explain, and a line with -i, --type, --match and 2 targets. They failed before the fix and pass after.; 2026121415292985: Its children's: 2026121416543232: dgmjr `TestListZFS`, dgmjs `TestListFormats`, dgmjt `TestListDryRun`, dgmjv `TestStandinRefusesWrites`, dgmjw `TestListWarnings`, dgmjx `TestSizeAndCommandText`, plus dgk64, dgk65, dgk66, dgk6a, dgk74, dgmhd, and dgk5x.; 2026121416543512: dgmjy `TestPickSteps`, dgmjz `TestResolveTargets`, dgmk0 `TestListTargetsAndFilters`, dgmk1 `TestSizeBytesExact`, dgmk5 `TestPickBracketSizeScope`, plus dgk74, dgk6a, and dgk5x.; 2026121416544083: dgmkz `TestListBtrfs`, dgmm0 `TestListBtrfsCommands`, dgmm1 `TestListBtrfsWarnings`, dgmm2 `TestParseBtrfsLines`, dgmm8 `TestListBtrfsNoTimeAndMounted`.; 2026121416544194: dgmmf `TestBtrfsTargets`, dgmmn `TestBtrfsTargetEdges`, plus dgmkz, dgmjz, and dgmk0, which still pass.; 2026121416544305: dgmp8 `TestBtrfsQuotaSizes`, dgmp9 `TestBtrfsQuotaWarnings`, dgmpa `TestParseQuotas`, dgmpf `TestBtrfsQuotaRescanRunning`, plus dgmkz, dgmm0, dgmm1 and dgmjv, which still pass.; 2026121419014208: dgmq8 `TestBtrfsQuotaRescanEnds`, plus dgmm0, dgmp8, dgmp9 and dgmpf.; 2026121415293015: dgmkd `TestSnapshotName`, dgmke `TestCreateDryRun`, dgmkf `TestCreateNotBuilt`, dgmkg `TestCreateNameLimits`, dgmkk `TestCreateOneCallPerPool`, plus dgmj8.; 2026121408385232: In the children, dgmh8, dgmhd and dgmhk with the tests they name.; 2026121317563477: dgmhs `TestWriteErrors`. It failed before the fix and passes after.; 2026121317491432: dgmhz TestAgeDuration, which walks every unit at its most and one past it, and dgk6g TestFilterValues, with 1000y, 293y, 3505mon, 15237w, and a 23-digit y added to the bad ages, and 293y and a hair over 292y for --newer-than. Both failed with the limit taken out.; 2026121408385724: None in the Go suite, since it's a lint step. The planted errcheck finding and the missing tool were each run against `lint.bash` and failed it.; 2026121415293045: dgmj4 `TestCronDryRun`, dgmj7 `TestCronBlockMatchesDesign`, dgmj8 `TestCronTextOnlyOnInstall`.; 2026121317435480: dgk66 TestParseErrors, dgk74 TestCommandArgs, and dgmhd TestCreateAndStart, with the -config, -description, -desc, and -json -names cases. They failed before the fix and pass after.; 2026121317492891: dgk6h TestFilterGrouping, whose stray ] cases still give the same error from line.; 2026121317492880: None here. The new error is tested with the start rule in 2026121408385232.; 2026121416295208: dgk6h TestFilterGrouping, dgmk5 TestPickBracketSizeScope, plus dgk65, dgk69 and dgk6p.; 2026121416405078: None, since it's a doc line, and README.md passed the markdown checks.; 2026121417103858: dgmpp TestLookSkipsRelativeDirs; 2026121417103870: dgmpq TestSortKeepsChildrenTogether; 2026121417103881: dgmk0 TestListTargetsAndFilters, dgmjt TestListDryRun, dgmm0 TestListBtrfsCommands; 2026121419384600: None in the Go suite, since it's a lint step. The stand-in v1 failed the old script and the new one named the versions.
@@ -307,7 +308,7 @@ Items are sorted as the notes in [Template](#template) say. A milestone is a Tas
 	- Parent ID: 2026121415292955
 	- Prereq IDs: 2026121408385232 2026121317491432
 	- Target OS: Linux
-	- Version and build: v1.0.0-alpha.2
+	- Version and build: v1.0.0-alpha.1
 	- Requirements:
 		- A single `zfs list` call gets every ZFS snapshot, as `Constraints and assumptions` in design.md says.
 		- Btrfs snapshots are found on every mounted Btrfs file system, and named as `Targets` and `Filters` say. A snapshot in the bsnaps layout is named `<label>/<subvolume>@<snapshot>`, and one anywhere else is named `<label>/<its own path>`.
@@ -321,7 +322,7 @@ Items are sorted as the notes in [Template](#template) say. A milestone is a Tas
 		- Tests run against stand-in `zfs` and `btrfs` scripts, as `Testing` in design.md says.
 	- 20261214: Bug 2026121317491432 was added as a prereq, since list builds the age filter broken by that bug.
 	- Note: This item was split into 5 children. In order, they're ZFS with the runner and output in 2026121416543232, targets and filters in 2026121416543512, Btrfs listing in 2026121416544083, Btrfs targets in 2026121416544194, and Btrfs sizes from quotas in 2026121416544305. The first 2 closed without a VM. The Btrfs listing, the Btrfs targets, and the sizes waited for a run on a VM, which passed on 20261214.
-	- Decisions: 20261214: The code stays in package `main`, in new files by area, rather than in the `source/zfs/` and `source/btrfs/` packages listed under `Folder structure` in design.md. Moving the code into those packages is mechanical, so it's left for Plan step 3, when `create` and `delete` need it. If keeping it in `main` is wrong, undoing it is a file move.
+	- Decisions: 20261214: The code stays in package `main`, in new files by area, rather than in the `source/zfs/` and `source/btrfs/` packages listed under `Folder structure` in design.md. Moving the code into those packages is mechanical, so it's left for Plan step 2, when `create` and `delete` need it. If keeping it in `main` is wrong, undoing it is a file move.
 	- Test case: Its children's: 2026121416543232: dgmjr `TestListZFS`, dgmjs `TestListFormats`, dgmjt `TestListDryRun`, dgmjv `TestStandinRefusesWrites`, dgmjw `TestListWarnings`, dgmjx `TestSizeAndCommandText`, plus dgk64, dgk65, dgk66, dgk6a, dgk74, dgmhd, and dgk5x.; 2026121416543512: dgmjy `TestPickSteps`, dgmjz `TestResolveTargets`, dgmk0 `TestListTargetsAndFilters`, dgmk1 `TestSizeBytesExact`, dgmk5 `TestPickBracketSizeScope`, plus dgk74, dgk6a, and dgk5x.; 2026121416544083: dgmkz `TestListBtrfs`, dgmm0 `TestListBtrfsCommands`, dgmm1 `TestListBtrfsWarnings`, dgmm2 `TestParseBtrfsLines`, dgmm8 `TestListBtrfsNoTimeAndMounted`.; 2026121416544194: dgmmf `TestBtrfsTargets`, dgmmn `TestBtrfsTargetEdges`, plus dgmkz, dgmjz, and dgmk0, which still pass.; 2026121416544305: dgmp8 `TestBtrfsQuotaSizes`, dgmp9 `TestBtrfsQuotaWarnings`, dgmpa `TestParseQuotas`, dgmpf `TestBtrfsQuotaRescanRunning`, plus dgmkz, dgmm0, dgmm1 and dgmjv, which still pass.; 2026121419014208: dgmq8 `TestBtrfsQuotaRescanEnds`, plus dgmm0, dgmp8, dgmp9 and dgmpf.
 	- Closed: 20261214-195823
 
@@ -335,7 +336,7 @@ Items are sorted as the notes in [Template](#template) say. A milestone is a Tas
 	- Parent ID: 2026121415292985
 	- Prereq IDs: 2026121408385232 2026121317491432
 	- Target OS: Linux
-	- Version and build: v1.0.0-alpha.2
+	- Version and build: v1.0.0-alpha.1
 	- Requirements:
 		- `list` reads every ZFS snapshot in one `zfs list` call, through a command runner that looks only in PATH and the sbin folders.
 		- The table, `--names`, `--json`, and `-H` print as `Output` in design.md says. `list --dry-run` prints the commands and doesn't run any.
@@ -366,7 +367,7 @@ Items are sorted as the notes in [Template](#template) say. A milestone is a Tas
 	- Parent ID: 2026121415292985
 	- Prereq IDs: 2026121416543232
 	- Target OS: Linux
-	- Version and build: v1.0.0-alpha.2
+	- Version and build: v1.0.0-alpha.1
 	- Requirements:
 		- The `list` command runs its filter steps over the snapshots in order, as `Filters` in design.md says, with ages from `ageDuration` and exact sizes.
 		- A size option that's tested on a snapshot whose size isn't known gives exit 2. The error gives the case for and against turning quotas on.
@@ -400,7 +401,7 @@ Items are sorted as the notes in [Template](#template) say. A milestone is a Tas
 	- Parent ID: 2026121415292985
 	- Prereq IDs: 2026121416543512
 	- Target OS: Linux
-	- Version and build: v1.0.0-alpha.2
+	- Version and build: v1.0.0-alpha.1
 	- Note: The plan is in design_2026121415292985.md, under child 3.
 	- Decisions:
 		- Both `btrfs subvolume list` calls take `-a`, which the plan didn't have. Without it, btrfs-progs prints a path under the mounted subvolume from that subvolume rather than from the top, so the same snapshot can show up with 2 paths. With `-a` each path is from the top, and a `<FS_TREE>/` in front is dropped. If `-a` is wrong, taking it out means changing `btrfsCommands` and the fixtures.
@@ -431,7 +432,7 @@ Items are sorted as the notes in [Template](#template) say. A milestone is a Tas
 	- Parent ID: 2026121415292985
 	- Prereq IDs: 2026121416544083
 	- Target OS: Linux
-	- Version and build: v1.0.0-alpha.2
+	- Version and build: v1.0.0-alpha.1
 	- Note: The plan is child 4 in design_2026121415292985.md. Findings F22 was filed as 2026121417542546, for a path where a Btrfs top level is mounted.
 	- Note: The plan's Needs row names `list -n`, but that's the dry run, which prints only the commands. So on 20261214, what each target picks was checked with plain `list` and with `--names`.
 	- Branch: a2-1-2026121416544194
@@ -461,7 +462,7 @@ Items are sorted as the notes in [Template](#template) say. A milestone is a Tas
 	- Parent ID: 2026121415292955
 	- Prereq IDs: 2026121416543232 2026121416543512
 	- Target OS: Linux
-	- Version and build: v1.0.0-alpha.2
+	- Version and build: v1.0.0-alpha.1
 	- Requirements:
 		- `create --dry-run` with targets prints the `zfs snapshot` command it would run, with `-r` when it's given.
 		- The name follows `Snapshot names` in design.md. Without `--desc`, it ends at the offset.
@@ -499,7 +500,7 @@ Items are sorted as the notes in [Template](#template) say. A milestone is a Tas
 	- Opened: 20261214-083852
 	- Opened by: t00mietum
 	- Parent ID: 2026121415292955
-	- Version and build: v1.0.0-alpha.2
+	- Version and build: v1.0.0-alpha.1
 	- Requirements:
 		- `create --desc[ription][=]TEXT` stays, and `create` takes any number of targets, as design.md says now.
 		- `create` can take name filters in place of targets, and snapshots every dataset or subvolume they pick.
@@ -537,7 +538,7 @@ Items are sorted as the notes in [Template](#template) say. A milestone is a Tas
 	- Opened by: t00mietum
 	- Parent ID: 2026121408385232
 	- Target OS: Linux
-	- Version and build: v1.0.0-alpha.2
+	- Version and build: v1.0.0-alpha.1
 	- Requirements:
 		- This item is the filter part of 2026121408385232. Filters are read left to right, as `Filters` in design.md says. They're a flat list of steps that each add, keep, or remove.
 		- `--widen` and groups go. `--all`, `-o`, `-a`, `--type`, and `--match` are taken.
@@ -578,7 +579,7 @@ Items are sorted as the notes in [Template](#template) say. A milestone is a Tas
 	- Parent ID: 2026121408385232
 	- Prereq IDs: 2026121416042600
 	- Target OS: Linux
-	- Version and build: v1.0.0-alpha.2
+	- Version and build: v1.0.0-alpha.1
 	- Requirements:
 		- This item is the rest of 2026121408385232. `create` takes targets or name filters, but not both, and ages and sizes are an error there.
 		- `create` and `delete` without a target need a start, which is an `--inc`, an `--all`, or a bracket that starts with one. The error names all 3.
@@ -614,7 +615,7 @@ Items are sorted as the notes in [Template](#template) say. A milestone is a Tas
 	- Opened: 20261214-141959
 	- Opened by: t00mietum
 	- Related IDs: 2026121415384152
-	- Version and build: v1.0.0-alpha.2
+	- Version and build: v1.0.0-alpha.1
 	- Requirements:
 		- This is from the 2026-10-24 CICD reset, which overrides any earlier decision that conflicts with it.
 		- `cicd/cicd.bash` takes the standard flags, the same as the other projects.
@@ -626,7 +627,7 @@ Items are sorted as the notes in [Template](#template) say. A milestone is a Tas
 	- Acceptance signoff: Self-closed, since the change was mechanical and was checked here.
 	- Closed: 20261214-153841
 
-- Milestone - v1.0.0-alpha.1, every command and option is parsed
+- Milestone - v1.0.0-alpha.1 part 1, every command and option is parsed
 	- ID: 2026121316111022
 	- Type: Task
 	- Status: Done
@@ -760,7 +761,7 @@ Items are sorted as the notes in [Template](#template) say. A milestone is a Tas
 	- Opened by: t00mietum
 	- Related IDs: 2026121418095573
 	- Target OS: Linux
-	- Version and build: v1.0.0-alpha.2
+	- Version and build: v1.0.0-alpha.1
 	- Steps to reproduce: Have a ZFS dataset tank/secure with mount point /tank/secure that isn't mounted, such as an encrypted one with its key not loaded, and run tuksnap list --inc 'tank/*' --exc '/tank/secure/*'.
 	- Incorrect behavior: Its snapshots stay in, since a snapshot without a path never matches a path pattern. As of 2026121418095573, an unmounted dataset's snapshots don't have a path. Before, they had one under the mount point. Once delete and prune take filters, the same line deletes them.
 	- Expected behavior: A path exclude that's meant to keep a dataset's snapshots keeps them while the dataset is unmounted or hidden. Either an --exc path pattern leaves out a snapshot without a path, or such a line warns or is an error in delete and prune. Settle which one before delete takes filters.
@@ -790,7 +791,7 @@ Items are sorted as the notes in [Template](#template) say. A milestone is a Tas
 	- Opened by: t00mietum
 	- Related IDs: 2026121417594764
 	- Target OS: Linux
-	- Version and build: v1.0.0-alpha.2
+	- Version and build: v1.0.0-alpha.1
 	- Steps to reproduce: In a flat layout with @home at /home, have bsnaps snapshots @@x and @home@x. At the top level, outside bsnaps, have a snapshot of another subvolume, and name it @home@x. Run tuksnap list -r @@x.
 	- Incorrect behavior: It lists the outside @home@x too. In resolveTargets, each snapshot taken in by -r is recorded under its name, and both snapshots have that name.
 	- Expected behavior: It lists only @@x and the bsnaps @home@x, as `Targets` in design.md says a snapshot outside bsnaps is only itself.
@@ -821,7 +822,7 @@ Items are sorted as the notes in [Template](#template) say. A milestone is a Tas
 	- Opened by: t00mietum
 	- Related IDs: 2026121417594753
 	- Target OS: Linux
-	- Version and build: v1.0.0-alpha.2
+	- Version and build: v1.0.0-alpha.1
 	- Steps to reproduce: Mount anything over /home on a flat Btrfs layout with @home at /home, then run tuksnap list /home/.snapshots/1/snapshot. Or mount something over a ZFS dataset's mount point and run list on a path under its .zfs/snapshot.
 	- Incorrect behavior: It picks the hidden snapshot, since a snapshot's path is worked out from its own file system's mounts, or from zfs list's mount point, without looking at what's mounted over it.
 	- Expected behavior: A path picks only what's seen there, as Targets in design.md says, for snapshots as for datasets.
@@ -855,7 +856,7 @@ Items are sorted as the notes in [Template](#template) say. A milestone is a Tas
 	- Opened by: t00mietum
 	- Related IDs: 2026121416544194
 	- Target OS: Linux
-	- Version and build: v1.0.0-alpha.2
+	- Version and build: v1.0.0-alpha.1
 	- Steps to reproduce: Snapshot @ to a top-level @@manual and @home to @home@manual, by hand, in a flat layout with @home mounted at /home. Run tuksnap list -r @@manual.
 	- Incorrect behavior: It lists @home@manual too, since resolveTargets reads a name of the form source@name as a bsnaps snapshot.
 	- Expected behavior: `-r` on a snapshot outside bsnaps picks only that snapshot, as Targets in design.md says.
@@ -881,7 +882,7 @@ Items are sorted as the notes in [Template](#template) say. A milestone is a Tas
 	- Opened by: t00mietum
 	- Related IDs: 2026121416544194
 	- Target OS: Linux
-	- Version and build: v1.0.0-alpha.2
+	- Version and build: v1.0.0-alpha.1
 	- Steps to reproduce: Mount a Btrfs subvolume at /srv/a/b, then mount anything at /srv/a, and run tuksnap list /srv/a/b. Or mount a Btrfs subvolume over a ZFS dataset's mount point, and run tuksnap list on that mount point.
 	- Incorrect behavior: In the first case, `list` picks the hidden subvolume. topMount takes the longest mount point, but the later mount on a parent folder hides that one. In the second case, `list` says the path picks more than one target, since the ZFS path check doesn't look at what hides a dataset.
 	- Expected behavior: A path picks only what's seen there, on ZFS and Btrfs alike, as Targets in design.md says for Btrfs.
@@ -916,7 +917,7 @@ Items are sorted as the notes in [Template](#template) say. A milestone is a Tas
 	- Opened by: t00mietum
 	- Related IDs: 2026121416544083
 	- Target OS: Linux
-	- Version and build: v1.0.0-alpha.2
+	- Version and build: v1.0.0-alpha.1
 	- Steps to reproduce: `zfs list` says a `legacy` dataset is mounted, and `/proc/self/mountinfo` can't be read or doesn't have a line for it. Run `tuksnap list --json`.
 	- Incorrect behavior: Its snapshots' path is `legacy/.zfs/snapshot/<name>`.
 	- Expected behavior: The path is unknown, which is `null` in `--json`, as it is for a legacy dataset that isn't mounted.
@@ -947,7 +948,7 @@ Items are sorted as the notes in [Template](#template) say. A milestone is a Tas
 	- Parent ID: 2026121415292955
 	- Related IDs: 2026121416042611
 	- Target OS: Linux
-	- Version and build: v1.0.0-alpha.2
+	- Version and build: v1.0.0-alpha.1
 	- Steps to reproduce: tuksnap create --type zfs tank --explain
 	- Incorrect behavior: It prints add --type zfs --all, which reads as a snapshot of every ZFS dataset. create with a target doesn't use any filters, and the --type only limits tank.
 	- Expected behavior: It prints No filters., as create tank --explain does, or says the line has targets.
@@ -992,7 +993,7 @@ Items are sorted as the notes in [Template](#template) say. A milestone is a Tas
 	- Verified: 20261214, on vmDebARM64, with full quotas up to date on a file system with 30000 small files. There were 8 tries, 4 with each btrfs-progs. In each, `btrfs quota rescan` was started, and `list --json` gave the snapshot a `null` size. `rescan -s` said a rescan was running before and after each `list` run. `list` ran `rescan -s` and skipped `qgroup show`. Once the rescan ended, the size showed again.
 	- Note: 20261214, the verify step passed. The item stayed open for the root run on a VM.
 	- Test case: dgmq8 `TestBtrfsQuotaRescanEnds`, plus dgmm0, dgmp8, dgmp9, and dgmpf.
-	- Target version: v1.0.0-alpha.2
+	- Target version: v1.0.0-alpha.1
 	- Test environment: vmDebARM64, Debian 13 arm64, kernel 6.12.117, btrfs-progs 6.14 and 7.3, scratch loop-file Btrfs as root, built from 3aa94ef.
 	- Acceptance signoff: Self-closed: The root run on a VM passed.
 	- Closed: 20261214-195713
@@ -1006,7 +1007,7 @@ Items are sorted as the notes in [Template](#template) say. A milestone is a Tas
 	- Opened by: t00mietum
 	- Parent ID: 2026121415292955
 	- Target OS: Linux
-	- Version and build: v1.0.0-alpha.2
+	- Version and build: v1.0.0-alpha.1
 	- Steps to reproduce: tuksnap --help > /dev/full; echo $?
 	- Incorrect behavior: Nothing is printed, and the exit code is 0. run in main.go drops the errors from fmt.Fprint and fmt.Fprintf.
 	- Expected behavior: A write that fails makes tuksnap exit non-zero, as coreutils do.
@@ -1038,7 +1039,7 @@ Items are sorted as the notes in [Template](#template) say. A milestone is a Tas
 	- Parent ID: 2026121415292955
 	- Related IDs: 2026121316111062, 2026121415292985
 	- Target OS: Linux
-	- Version and build: v1.0.0-alpha.2
+	- Version and build: v1.0.0-alpha.1
 	- Steps to reproduce: tuksnap list --older-than 99999999999999999999999y
 	- Incorrect behavior: The line passes. An age of any size is taken, but a Go time span tops out near 292 years. An age filter that turns the age into a span would overflow, and on amd64 the overflow comes out negative, so --older-than 1000y would pick every snapshot. With delete, snapshots would be lost.
 	- Expected behavior: An age past what the filter can count is refused where it's read, or the age filter counts by the calendar so it can't overflow.
@@ -1118,7 +1119,7 @@ Items are sorted as the notes in [Template](#template) say. A milestone is a Tas
 	- Parent ID: 2026121415292955
 	- Related IDs: 2026121416543232
 	- Target OS: Linux
-	- Version and build: v1.0.0-alpha.2
+	- Version and build: v1.0.0-alpha.1
 	- Steps to reproduce: With . in PATH and a zfs in the current folder, run tuksnap list.
 	- Incorrect behavior: look returns the bare name zfs, and exec.Command looks that name up in the real PATH. So another zfs runs, or Go refuses it as found relative to the current folder, and the run warns.
 	- Expected behavior: Only an absolute folder in PATH is searched, so what runs is what look found. A cron job runs as root, where a relative PATH folder is unsafe anyway.
@@ -1147,7 +1148,7 @@ Items are sorted as the notes in [Template](#template) say. A milestone is a Tas
 	- Parent ID: 2026121415292955
 	- Related IDs: 2026121408385724
 	- Target OS: Linux
-	- Version and build: v1.0.0-alpha.2
+	- Version and build: v1.0.0-alpha.1
 	- Steps to reproduce: Put a golangci-lint v1 first on PATH, with v2.12.2 in ~/.go/bin, and run cicd/lint.bash.
 	- Incorrect behavior: lint fails with golangci-lint's own error, 'unknown flag: --output.text.colors'. The v1 on PATH is used rather than the v2 in a Go bin folder. cicd.bash's version drift warning never prints, since it comes after the lint step that failed.
 	- Expected behavior: The error message names the version that was found and the one that's recorded, and gives the install line.
@@ -1164,7 +1165,7 @@ Items are sorted as the notes in [Template](#template) say. A milestone is a Tas
 	- Test case: There's none in the Go suite, since this is a lint step. The stand-in v1 failed the old script, and the new script named the versions.
 	- Acceptance signoff: Self-closed: Lint was seen to fail with the new message on a stand-in v1, and the change is one block.
 	- Closed: 20261214-194500
-	- Target version: v1.0.0-alpha.2
+	- Target version: v1.0.0-alpha.1
 
 - Btrfs snapshot sizes stay unknown with full quotas on a btrfs-progs too old for quota status
 	- ID: 2026121418515591
@@ -1175,7 +1176,7 @@ Items are sorted as the notes in [Template](#template) say. A milestone is a Tas
 	- Opened by: t00mietum
 	- Related IDs: 2026121416544305
 	- Target OS: Linux
-	- Version and build: v1.0.0-alpha.2
+	- Version and build: v1.0.0-alpha.1
 	- Note: `btrfsSizes` in `btrfs.go` told full quotas from simple ones by `btrfs quota status`, which btrfs-progs added only lately, so on most installs every size was unknown. Reading the file system's `qgroups` folder in sysfs, as `quota status` does, would work with any btrfs-progs. A kernel without the `mode` file can't have simple quotas. It's findings F30.
 	- Done: 20261214, when `quota status` fails, `btrfsSizes` reads `qgroups/mode` and `qgroups/inconsistent` under the file system's folder in `/sys/fs/btrfs`, as `quota status` does. A missing `qgroups` folder means quotas are off, and a missing `mode` file means full quotas. `btrfsSizes` picks the folder whose `devices` folder has the device that the file system is mounted from. A `/dev/mapper` link is followed to its `dm-` name. Findings F30 is fixed.
 	- Decisions:
@@ -1190,7 +1191,7 @@ Items are sorted as the notes in [Template](#template) say. A milestone is a Tas
 	- Verified: 20261214, on vmDebARM64 with Debian 13's btrfs-progs 6.14, where `btrfs quota status` fails with `unknown token`. With full quotas on and the rescan done, `list --json` gave the snapshot a size of 4210688. That's the snapshot's exclusive byte count as it's given by `qgroup show --raw`, rather than its source's 6307840. With simple quotas on kernel 6.12, its size was `null`, and `qgroup show` didn't run.
 	- Note: 20261214, the verify step passed. Without udev, a `/dev/mapper` name can be a device node rather than a link. Such a name doesn't match any sysfs folder. Sizes are then unknown, as the decision on `btrfsSysfsDir` already says. The `qgroups` sysfs files were added in kernel 6.1, so Debian 12 has them. The item stayed open for the root run on a VM.
 	- Test case: dgmq9 `TestBtrfsQuotaSysfs`, dgmqj `TestBtrfsQuotaSysfsEdges`, plus dgmp9, which still passes.
-	- Target version: v1.0.0-alpha.2
+	- Target version: v1.0.0-alpha.1
 	- Test environment: vmDebARM64, Debian 13 arm64, kernel 6.12.117, btrfs-progs 6.14 and 7.3, scratch loop-file Btrfs as root, built from 3aa94ef.
 	- Acceptance signoff: Self-closed: The root run on a VM passed.
 	- Closed: 20261214-195713
@@ -1205,7 +1206,7 @@ Items are sorted as the notes in [Template](#template) say. A milestone is a Tas
 	- Parent ID: 2026121415292985
 	- Prereq IDs: 2026121416544194
 	- Target OS: Linux
-	- Version and build: v1.0.0-alpha.2
+	- Version and build: v1.0.0-alpha.1
 	- Note: The plan is in design_2026121415292985.md, as child 5. Before this item, the size error said a Btrfs snapshot has a size with quotas on, which wasn't true yet.
 	- Note: 20261214, the test steps changed. A 4 MiB overwrite inside one 10 MiB file leaves its old extent shared, so the snapshot's own bytes stay 16384. The same count was shown for 2 other qgroups. Instead, 10 files of 1 MiB were written. After the snapshot, 4 of them were rewritten whole, and 2 new ones were added.
 	- Decisions:
@@ -1241,7 +1242,7 @@ Items are sorted as the notes in [Template](#template) say. A milestone is a Tas
 	- Opened by: t00mietum
 	- Parent ID: 2026121415292955
 	- Prereq IDs: 2026121317563477
-	- Version and build: v1.0.0-alpha.2
+	- Version and build: v1.0.0-alpha.1
 	- Requirements:
 		- Run golangci-lint over `source/` in `cicd/lint.bash`, so its errcheck runs in every gate.
 		- golangci-lint is installed in `~/.go/bin`, but isn't on PATH everywhere. Have the script find it there or skip it with a warning, and never fail silently.
@@ -1260,7 +1261,7 @@ Items are sorted as the notes in [Template](#template) say. A milestone is a Tas
 	- Test case: There's none in the Go suite, since this is a lint step. `lint.bash` failed on the planted errcheck finding, and again with the tool missing.
 	- Acceptance signoff: Self-closed: The step was seen to fail on a planted finding and on a missing tool, and the call to fail rather than skip is one line to change.
 	- Closed: 20261214-193700
-	- Target version: v1.0.0-alpha.2
+	- Target version: v1.0.0-alpha.1
 	- Verified: 20261214, in the verify step, the quick gate passed, and golangci-lint reported 0 issues. With golangci-lint off PATH, `lint.bash` found it in GOBIN, in GOPATH's bin, in the first entry of a GOPATH list, and in `~/.go/bin`. It failed with the install line when the tool wasn't in any of them. A dropped `os.Remove` error failed lint, both in a plain file and in a test file, and lint passed again once the dropped errors were gone. A golangci-lint on PATH that exits non-zero failed lint. `cicd.bash --backlog-run-quick lint` failed its lint step with the tool missing.
 	- Note: 20261214, the verify step passed. Failing rather than skipping fits the house rule that a gate must never pass on nothing, and shellcheck does the same. staticcheck and markdownlint still skip with a warning in `cicd.bash`, so the tools differ. There's a `Check:` entry for that difference. Item 2026121419384600 was filed for a golangci-lint v1 on PATH, which fails lint with only an unknown flag error. It's findings F34, at P2.
 
@@ -1273,7 +1274,7 @@ Items are sorted as the notes in [Template](#template) say. A milestone is a Tas
 	- Opened by: t00mietum
 	- Parent ID: 2026121415292955
 	- Target OS: Linux
-	- Version and build: v1.0.0-alpha.2
+	- Version and build: v1.0.0-alpha.1
 	- Requirements:
 		- `install --dry-run` prints the block it would add to root's crontab, with its markers, as set out under `Cron entry` in design.md.
 		- `uninstall --dry-run` says it would remove what's between the markers.
@@ -1283,7 +1284,7 @@ Items are sorted as the notes in [Template](#template) say. A milestone is a Tas
 		- The markers are `# BEGIN tuksnap` and `# END tuksnap`, with a comment line inside that says install added the block and uninstall removes it. Short exact lines are easy to match, and the comment stays with the block. Nothing installs the block yet, so a marker is one constant to change now. After a release, a changed marker leaves the installed blocks unmatched. The markers have a `Check:` entry.
 		- The entry runs `/usr/local/sbin/tuksnap`, since `install.bash` always puts it there and cron's PATH is short. The running binary's own path was turned down, since a dev build or test path would end up in cron. If tuksnap ever installs elsewhere, the path is one constant to change.
 		- A dry run prints its lines even with `--quiet`, since that's all it's for. `uninstall --dry-run` prints the 2 markers, and both commands say a dry run doesn't read the crontab. The wording is cheap to change in `cronDryRunText`.
-		- `Cron entry` in design.md also calls for finding zfs-auto-snapshot's cron files. That's left for the real install in Plan step 4, since this item's requirements don't include it.
+		- `Cron entry` in design.md also calls for finding zfs-auto-snapshot's cron files. That's left for the real install in Plan step 3, since this item's requirements don't include it.
 	- Branch: a2-1-2026121415293045
 	- Commit: 0f3388e
 	- Test case: dgmj4 `TestCronDryRun`, dgmj7 `TestCronBlockMatchesDesign`, dgmj8 `TestCronTextOnlyOnInstall`.
@@ -1314,7 +1315,7 @@ Items are sorted as the notes in [Template](#template) say. A milestone is a Tas
 		- A description takes only letters, digits, `_`, `-`, `.`, and `:`, which ZFS and Btrfs both allow. It takes at most 222 bytes, so the whole name fits in 255. The space character, which ZFS allows, is left out. `tuksnap_` is refused whatever its case. Both limits are cheap to change in `checkDesc`.
 		- `rollback` takes exactly one target, the snapshot. `create` needs at least one. `auto`, `prune`, `install`, and `uninstall` don't take any, since their targets come from the config, and allowing a target later is cheaper than taking one away. An empty target is an error on every command.
 		- `delete` needs a filter that picks snapshots, so `-i`, a bracket, or `--explain` alone doesn't count, and `delete --explain` without one is an error. The check that each option is allowed on its command still comes first, so its error is the one printed. The filter rule is cheap to change.
-	- Note: Refusing to roll back the running root, `/usr`, or `/var` is left for step 6 of the Plan, since tuksnap has to inspect the running system for that. On 20261214, existing asserts were changed for lines that are now errors. In dgk64, each command was given the least it needs, such as `create tank` and `rollback tank@x`, and the line with targets after `--` was changed to use `list` in place of `rollback`. In dgk65, `-force rollback` and `rollback -force` got a snapshot. In dgk69, `rollback` and `create` got a target. dgk6h's grouping lines that pass were changed to use `list` in place of `delete`. Everything else those tests check is unchanged.
+	- Note: Refusing to roll back the running root, `/usr`, or `/var` is left for step 5 of the Plan, since tuksnap has to inspect the running system for that. On 20261214, existing asserts were changed for lines that are now errors. In dgk64, each command was given the least it needs, such as `create tank` and `rollback tank@x`, and the line with targets after `--` was changed to use `list` in place of `rollback`. In dgk65, `-force rollback` and `rollback -force` got a snapshot. In dgk69, `rollback` and `create` got a target. dgk6h's grouping lines that pass were changed to use `list` in place of `delete`. Everything else those tests check is unchanged.
 	- Branch: alpha1-1-2026121316111075
 	- Commit: 51692ed, 35f6fe8
 	- Test case: dgk74 `TestCommandArgs`, dgk75 `TestDescription`, dgk7e `TestDeleteNeedsAPickingFilter`, dgk7f `TestEmptyTargetEveryCommand`, plus dgk64, dgk65, dgk68, dgk69, and dgk6h.
@@ -1334,7 +1335,7 @@ Items are sorted as the notes in [Template](#template) say. A milestone is a Tas
 	- Opened by: t00mietum
 	- Related IDs: 2026121418425717
 	- Target OS: Linux
-	- Version and build: v1.0.0-alpha.2
+	- Version and build: v1.0.0-alpha.1
 	- Steps to reproduce: Have a Btrfs file system labeled `tank` beside a ZFS pool named `tank`, or 2 unlabeled Btrfs file systems that each have `@data`. Run `tuksnap list tank` or `tuksnap list @data`.
 	- Incorrect behavior: The error says the target picks `tank` and `tank`, or `@data` and `@data`, since `foundNames` tells entries with one name apart only for snapshots.
 	- Expected behavior: The error tells the 2 apart, such as by where each is mounted or by its file system type.
@@ -1353,7 +1354,7 @@ Items are sorted as the notes in [Template](#template) say. A milestone is a Tas
 	- Acceptance signoff: Self-closed: It matches the expected behavior, and the wording is cheap to change.
 	- Closed: 20261214-193800
 	- Note: 20261214, asserts were changed. dgmmn's `tank` error went from `tank and tank` to `tank (zfs) at /tank and tank (btrfs)`. dgmn7's `tank` error went to `tank (zfs) at /tank and tank (btrfs) at /mnt/my disk`. Its 2 `@data` errors went to `@data (btrfs) at /mnt/bf7top/@data and @data (btrfs) at /mnt/my disk/@data`. dgmmn's `@data` check went from `@data and @data` to `@data (btrfs) and @data (btrfs) at /mnt/my disk/@data`.
-	- Target version: v1.0.0-alpha.2
+	- Target version: v1.0.0-alpha.1
 
 - A target that picks 2 snapshots with one name, neither with a path, lists the same name twice
 	- ID: 2026121418425717
@@ -1364,7 +1365,7 @@ Items are sorted as the notes in [Template](#template) say. A milestone is a Tas
 	- Opened by: t00mietum
 	- Related IDs: 2026121418293138
 	- Target OS: Linux
-	- Version and build: v1.0.0-alpha.2
+	- Version and build: v1.0.0-alpha.1
 	- Steps to reproduce: Have a snapshot named `@home@x` at the top level outside bsnaps, and the bsnaps snapshot `@home@x`. Neither is reachable through a mount. Run `tuksnap list @home@x`.
 	- Incorrect behavior: The error says the target picks `@home@x` and `@home@x`, since `foundNames` adds only a path to tell the 2 apart.
 	- Expected behavior: The error tells the 2 apart, such as by the source subvolume when there's no path.
@@ -1392,7 +1393,7 @@ Items are sorted as the notes in [Template](#template) say. A milestone is a Tas
 	- Opened by: t00mietum
 	- Parent ID: 2026121415292955
 	- Target OS: Linux
-	- Version and build: v1.0.0-alpha.2
+	- Version and build: v1.0.0-alpha.1
 	- Steps to reproduce: `tuksnap create tank -description=a -description=b`
 	- Incorrect behavior: The error says `--desc is given twice`. Every other argument error names the option as it was typed.
 	- Expected behavior: The error names the second spelling as typed, such as `-description`.
@@ -1424,7 +1425,7 @@ Items are sorted as the notes in [Template](#template) say. A milestone is a Tas
 	- Parent ID: 2026121415292955
 	- Related IDs: 2026121317435480
 	- Target OS: Linux
-	- Version and build: v1.0.0-alpha.2
+	- Version and build: v1.0.0-alpha.1
 	- Steps to reproduce: `tuksnap list -o --older-than 1d`
 	- Incorrect behavior: The error says `--or needs a filter before it`. Errors from the filter checks in `filters.go` name each option by its canonical name, since `filterArg` doesn't store the spelling. The errors in `args.go` name the option as typed.
 	- Expected behavior: The error names `-o`, as typed.
@@ -1455,7 +1456,7 @@ Items are sorted as the notes in [Template](#template) say. A milestone is a Tas
 	- Parent ID: 2026121415292955
 	- Related IDs: 2026121415293045
 	- Target OS: Linux
-	- Version and build: v1.0.0-alpha.2
+	- Version and build: v1.0.0-alpha.1
 	- Steps to reproduce: Read the last bullet of `Manual delete` in README.md, then run `tuksnap install --dry-run`.
 	- Incorrect behavior: README says `--dry-run` prints the `zfs` or `btrfs` commands on every command. `install` and `uninstall` print the crontab lines instead, as design.md's `Common options` and the help now say.
 	- Expected behavior: README's line names the crontab lines for `install` and `uninstall` too. Or the line is moved out of `Manual delete` and covers every command.
@@ -1478,7 +1479,7 @@ Items are sorted as the notes in [Template](#template) say. A milestone is a Tas
 	- Parent ID: 2026121415292955
 	- Related IDs: 2026121416543232
 	- Target OS: Linux
-	- Version and build: v1.0.0-alpha.2
+	- Version and build: v1.0.0-alpha.1
 	- Steps to reproduce: `tuksnap list`, with datasets `tank/home`, `tank/home-old`, and `tank/home/user`.
 	- Incorrect behavior: The table sorts by source as plain text, and `-` comes before `/`. So a sibling whose name starts the same splits a dataset from its children.
 	- Expected behavior: A dataset's children follow it in the same order as `zfs list`. The name is compared one `/` part at a time.
@@ -1506,7 +1507,7 @@ Items are sorted as the notes in [Template](#template) say. A milestone is a Tas
 	- Parent ID: 2026121415292955
 	- Related IDs: 2026121416543232
 	- Target OS: Linux
-	- Version and build: v1.0.0-alpha.2
+	- Version and build: v1.0.0-alpha.1
 	- Steps to reproduce: `tuksnap list -n --type btrfs`, on a system with ZFS and no mounted Btrfs.
 	- Incorrect behavior: It prints `Wouldn't run any commands, since there's no ZFS or mounted Btrfs to read.`
 	- Expected behavior: The reason names what `--type` left out, or says only that nothing would run. dgmk0 pins the current text, so its assert changes with the fix.
@@ -1534,7 +1535,7 @@ Items are sorted as the notes in [Template](#template) say. A milestone is a Tas
 	- Opened: 20261214-174625
 	- Opened by: t00mietum
 	- Related IDs: 2026121416544083
-	- Version and build: v1.0.0-alpha.2
+	- Version and build: v1.0.0-alpha.1
 	- Estimated effort: Low
 	- Note: `Manual delete`'s warnings include a Btrfs snapshot that's mounted. `Other snapshot tools` now says a mounted snapshot subvolume is listed as a subvolume rather than a snapshot, so delete never sees one. Drop `it's mounted` from that warning, or say which rule wins. Findings F21.
 	- Decisions: The words `it's mounted` were dropped from the Btrfs warning in `Manual delete`. `Other snapshot tools` says a mounted snapshot subvolume is listed as a subvolume, so `delete` never sees one. That's cheap to undo.
@@ -1554,7 +1555,7 @@ Items are sorted as the notes in [Template](#template) say. A milestone is a Tas
 	- Parent ID: 2026121415292955
 	- Related IDs: 2026121316111062, 2026121408385232
 	- Target OS: Linux
-	- Version and build: v1.0.0-alpha.2
+	- Version and build: v1.0.0-alpha.1
 	- Requirements: Take out the check after `b.expr(false)` in `buildFilters`. `expr` already returns an error for a `]` outside a bracket, and otherwise reads to the end.
 	- Reproduced: 20261213, on 82528c9. The tests passed 3 times with a panic in place of that check. Confirmed.
 	- Estimated effort: Low
@@ -1582,7 +1583,7 @@ Items are sorted as the notes in [Template](#template) say. A milestone is a Tas
 	- Parent ID: 2026121415292955
 	- Related IDs: 2026121316111075
 	- Target OS: Linux
-	- Version and build: v1.0.0-alpha.2
+	- Version and build: v1.0.0-alpha.1
 	- Steps to reproduce: `tuksnap delete`, then `tuksnap delete --exc nomatch --explain`
 	- Incorrect behavior: The first says `delete` needs a filter, `so it never takes every snapshot`. The second passes and picks every snapshot, as `--inc '*'` and `--older-than 0d` would.
 	- Expected behavior: The message says what the check is for, such as stopping a bare delete typed by mistake, and doesn't promise more.
