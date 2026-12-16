@@ -14,13 +14,13 @@ import (
 
 // One filter and what it does to the list so far. See Filters in design.md.
 type filterStep struct {
-	action     string // add, keep or remove
+	action     string // add, keep, or remove
 	not        bool
 	name       string // canonical, such as inc-glob, all, or "[" for a bracket
 	value      string
 	ignoreCase bool         // patterns only
 	matchPath  bool         // patterns only
-	fsType     string       // zfs, btrfs or all; "" on a bracket
+	fsType     string       // zfs, btrfs, or all; "" on a bracket
 	implicit   bool         // the --all a line starts from when its first filter isn't an --inc
 	inner      []filterStep // brackets only
 	typed      string       // as typed, for errors; "" when implicit
@@ -230,7 +230,7 @@ func implicitAll(fsType string) filterStep {
 	return filterStep{action: "add", name: "all", fsType: fsType, implicit: true}
 }
 
-// What a filter does without --or, --and or --not in front.
+// What a filter does without --or, --and, or --not in front.
 func filterKind(name string) string {
 	switch name {
 	case "inc-glob", "inc-regex", "all":

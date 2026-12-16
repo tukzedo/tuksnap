@@ -13,7 +13,7 @@
 
 Manages ZFS and/or Btrfs snapshots on a schedule, and prunes them on a standard 'GFS' plan. You can also list, create, delete, and roll back snapshots by hand, with filters. Rolling back to a snapshot is instant, where a restore from a backup can take hours or days.
 
-Written in Go, and is part of [tukzedo](https://github.com/tukzedo/tukzedo-linux) (but designed to be a fully standalone utility).
+It's written in Go, and it's part of [tukzedo](https://github.com/tukzedo/tukzedo-linux) (but designed to be a fully standalone utility).
 
 A dataset's snapshots will look like this (with one manually created one at the end):
 
@@ -34,7 +34,7 @@ tank/home@0s7sxcf_20261103-114207_utcm0800_before-kernel-upgrade
 - [Is this for you](#is-this-for-you)
 - [Snapshots vs backups](#snapshots-vs-backups)
 - [The Modern Backups Rule of 3.5](#the-modern-backups-rule-of-35)
-- [What Tuksnap does](#what-tuksnap-does)
+- [What tuksnap does](#what-tuksnap-does)
 	- [Automatic snapshots](#automatic-snapshots)
 	- [Filters](#filters)
 	- [Manual delete](#manual-delete)
@@ -75,7 +75,7 @@ Complementary advantages of backups over snapshots:
 
 - Protects against catastrophic hardware failure.
 
-- An additional failsafe. (E.g. what if you temporarily disable auto-snapshots, but forget to reenable?)
+- An additional failsafe. (E.g. what if you temporarily disable auto-snapshots, but forget to reenable them?)
 
 Complementary advantages of snapshots over backups:
 
@@ -83,7 +83,7 @@ Complementary advantages of snapshots over backups:
 
 - Instant recovery of ginormous folders or whole arrays. Say you run `rm -rf` on the wrong folder. A restore from a cloud backup could take days, weeks, or even months; a restore from a local network backup can still take hours or days. A restore from a snapshot is instant.
 
-- Rolling back to a snapshot while keeping a "just-in-case" clone of the latest state, takes a second no matter how big the data is. Nothing gets copied, because the snapshot's blocks are already on the disk.
+- Rolling back to a snapshot while keeping a "just-in-case" clone of the latest state takes a second no matter how big the data is. Nothing gets copied, because the snapshot's blocks are already on the disk.
 
 - Taking frequent snapshots consumes almost no CPU, memory, disk I/O, or time - and it doesn't use any extra space until files change.
 	- Backups can be long jobs that consume substantial CPU, disk, and network resources.
@@ -99,23 +99,23 @@ GFS-rotated snapshots fit into an even more robust version of the old "Backups R
 
 - 2: Backup to a different kind of filesystem over LAN; exact live copies via snapshotted mirroring.
 
-	- Using different filesystem tech - e.g. ZFS to Btrfs, or vice-versa. To avoid potential simultaneous bugs in the same version of the same filesystem, and averaging out the inherent flaws in both.
-	- Using different array configurations - e.g. mirrored to parity, or vice-versa. (ZFS has great parity RAID, and Btrfs has arguably superior pseudo-mirroring options.) To average out the pros/cons of each type.
-	- Note: You lose the ability for better/faster tools like `zfs send` and instead have to use something more resource-intensive like `rsync`. But the tradeoffs are arguably worth it.
+	- Using different filesystem tech - e.g. ZFS to Btrfs, or vice versa. That's to avoid potential simultaneous bugs in the same version of the same filesystem, and to average out the inherent flaws in both.
+	- Using different array configurations - e.g. mirrored to parity, or vice versa. (ZFS has great parity RAID, and Btrfs has arguably superior pseudo-mirroring options.) That's to average out the pros/cons of each type.
+	- Note: You lose the ability to use better/faster tools like `zfs send` and instead have to use something more resource-intensive like `rsync`. But the tradeoffs are arguably worth it.
 
-- 3: Cloud backup of either your live system, and/or better yet your central LAN backup target.
+- 3: Cloud backup of your live system and/or, better yet, your central LAN backup target.
 
-## What Tuksnap does
+## What tuksnap does
 
 ### Automatic snapshots
 
-- One cron entry runs `tuksnap auto` every 15 minutes. `sudo tuksnap install` adds it to root's crontab, and `uninstall` takes it out again.
+- A single cron entry runs `tuksnap auto` every 15 minutes. `sudo tuksnap install` adds it to root's crontab, and `uninstall` takes it out again.
 
-- Each run takes one snapshot of each target in the config. It's named for the longest period that it's the first snapshot in, so the first run of a month is `monthly` and most runs are `frequent`.
+- Each run takes one snapshot of each target in the config. A snapshot is named for the longest period it's the first snapshot in, so the first snapshot of a month is `monthly`, and most are `frequent`.
 
 - Then it prunes. By default a target keeps 9 frequent, 25 hourly, 32 daily, 5 weekly, 13 monthly, 0 quarterly, and 1 yearly snapshots.
 
-- Pruning only looks at names in its own form. A snapshot taken by hand or by another tool is left alone, unless a prune rule in the config names it, or if manually filtered for.
+- Only snapshots with names in tuksnap's own form are pruned. A snapshot that was taken by hand or by another tool is left alone, unless a prune rule in the config names it, or it's manually filtered for.
 
 - The newest snapshot of a target is never pruned. A snapshot with a hold or a clone is skipped.
 
@@ -127,15 +127,15 @@ GFS-rotated snapshots fit into an even more robust version of the old "Backups R
 tuksnap list tank --inc '*_zfs-auto-snap_*' --older-than 60d --exc '*keep*'
 ~~~
 
-They pick by name, with a wildcard or a regex, and by age or size. They're read left to right, and each one works on the list so far. `--inc` adds what matches, while `--exc` removes it. An age or a size keeps only what matches, but with `--or` in front it adds what matches. `[` and `]` work like parentheses. `--explain` prints each filter after what it does, so a delete can be checked before it runs.
+The filters pick by name, with a wildcard or a regex, and by age or size. They're read left to right, and each one works on the list so far. `--inc` adds what matches, and `--exc` removes what matches. An age or size filter keeps only what matches, but with `--or` in front it adds what matches. `[` and `]` work like parentheses. `--explain` prints each filter on its own line. Each line starts with the word for what that filter does to the list, such as `add` or `remove`. That way a delete can be checked before it runs.
 
 ### Manual delete
 
 - `delete` shows what it'll delete, how many, the oldest and newest, and how much space that frees. Then it asks.
 
-- It warns about a snapshot that looks out of place, such as one hand-named snapshot among 200 automatic ones, one made in the last hour, or the last one a dataset has.
+- It warns about a snapshot that looks out of place, such as one snapshot that was named by hand among 200 automatic ones, one that was made in the last hour, or the last one a dataset has.
 
-- Only `--yes` skips the question, and `--quiet` still asks.
+- Only `--yes` skips the question, so `--quiet` still asks.
 
 - `--dry-run` works on every command. It prints the `zfs` or `btrfs` commands instead of running them. On `install` and `uninstall` it prints the crontab lines.
 
@@ -145,7 +145,7 @@ They pick by name, with a wildcard or a regex, and by age or size. They're read 
 <key>_<YYYYmmDD-HHMMSS>_utc<m|p><HHMM>_<label>
 ~~~
 
-- The key is the seconds since 2000 in UTC, in base 32. It keeps names in the order they were taken, even when daylight saving ends and an hour repeats.
+- The key is the number of seconds since the start of 2000 in UTC, and it's written in base 32. Names start with it, so they sort in the order the snapshots were taken, even when daylight saving ends and an hour repeats.
 
 - The date and time are local so they're easy to read, and the offset from UTC is included. `utcm0800` means 8 hours behind UTC (e.g. PST).
 
@@ -165,7 +165,7 @@ They pick by name, with a wildcard or a regex, and by age or size. They're read 
 
 An argument without a dash names what to work on, such as a pool, a dataset, or a Btrfs mount point. `list`, `delete`, and `rollback` work on any snapshot, whoever made it.
 
-The config is `/etc/tuksnap/config.shcl`. `auto` and `prune` need it, and the other commands work without one.
+The config is `/etc/tuksnap/config.shcl`. `auto` and `prune` need it, but the other commands work without one.
 
 ## Installation
 
@@ -179,7 +179,7 @@ For Linux, macOS, FreeBSD, and illumos:
 bash <(curl -fsSL https://raw.githubusercontent.com/tukzedo/tuksnap/main/install.bash)
 ~~~
 
-- It uses sane defaults, says what it'll do, and asks before changing anything. Pass `--help` for the options.
+- The script says what it'll do, and asks before changing anything. Pass `--help` for the options.
 
 - It installs to `/usr/local/sbin/tuksnap`, using sudo when not run as root.
 
@@ -191,17 +191,17 @@ CGO_ENABLED=0 go build -o tuksnap ./cmd/tuksnap
 sudo install -m 0755 tuksnap /usr/local/sbin/
 ~~~
 
-It builds, but it doesn't do anything yet.
+tuksnap builds, but it doesn't do anything yet.
 
 ## Set up development environment
 
-- Go, at the version in `.go-version`. It's built without cgo, so it doesn't need a C compiler.
+- Install the Go version that `.go-version` names. tuksnap is built without cgo, so it doesn't need a C compiler.
 
-- shellcheck, for the scripts under `cicd/`.
+- The scripts under `cicd/` are checked with shellcheck, so it has to be installed too.
 
-- golangci-lint, at the version in `cicd/config.bash`. `cicd/lint.bash` looks for it on PATH and in Go's own bin folders, and fails without it.
+- `cicd/lint.bash` needs golangci-lint at the version that `cicd/config.bash` sets. `cicd/lint.bash` looks for golangci-lint on PATH and in Go's own bin folders, and fails if it's missing.
 
-- `zfs` and `zpool`, or `btrfs`, to run it for real. Anything that changes a snapshot needs root.
+- Running tuksnap for real takes `zfs` and `zpool`, or `btrfs`. Anything that changes a snapshot needs root.
 
 ~~~bash
 cicd/lint.bash

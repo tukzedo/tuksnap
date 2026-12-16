@@ -13,7 +13,7 @@ import (
 
 // [dgk64]
 func TestParseCommands(t *testing.T) {
-	// Each with the least that its command needs.
+	// Each line has only what its command needs.
 	for _, line := range [][]string{{"auto"}, {"create", "tank"}, {"list"}, {"delete", "--inc", "x"}, {"prune"}, {"rollback", "tank@x"}, {"install"}, {"uninstall"}} {
 		var stdout, stderr bytes.Buffer
 		if code := run(line, &stdout, &stderr); code != 0 || stdout.String() != passText(line) || stderr.Len() != 0 {
@@ -130,7 +130,7 @@ func TestParseErrors(t *testing.T) {
 		withDonate := append(append([]string{}, c.args...), "--donate")
 		code = run(withDonate, &stdout, &stderr)
 		if swallowed && checkFilterValue(spec.name, "--donate") != nil {
-			// Taken as the value, then refused as an age or a size.
+			// --donate is taken as the value, then refused as an age or a size.
 			if code != 2 || !strings.Contains(stderr.String(), `"--donate" isn't`) {
 				t.Errorf("%q --donate: exit %d, stderr %q, want --donate refused as the value", name, code, stderr.String())
 			}
@@ -143,7 +143,7 @@ func TestParseErrors(t *testing.T) {
 	}
 }
 
-// Expands the optional parts of a spelling as help writes it, so --inc[lude][-g[lob]] gives all 6.
+// expandOptional expands the optional parts of a spelling as help writes it, so --inc[lude][-g[lob]] gives all 6.
 func expandOptional(s string) []string {
 	open := strings.IndexByte(s, '[')
 	if open < 0 {
@@ -216,7 +216,7 @@ func TestParseOneDashOrTwo(t *testing.T) {
 		if one.err != nil || two.err != nil {
 			t.Errorf("-%s: errors %v and %v", s, one.err, two.err)
 		}
-		// Only the spellings differ, so they're cleared on copies, and two keeps its own for the --s=x check below.
+		// Only the spellings differ, so they're cleared on copies, and two stays as parsed for the --s=x check below.
 		spelled := func(p parsed) parsed {
 			p.err, p.levelArg, p.typed = nil, "", nil
 			p.filters = slices.Clone(p.filters)
@@ -239,7 +239,7 @@ func TestParseOneDashOrTwo(t *testing.T) {
 	}
 }
 
-// A value that passes for the option, since an age or a size is checked.
+// sampleValue returns a value that passes for the option, since an age or a size is checked.
 func sampleValue(spec optSpec) string {
 	switch spec.value {
 	case "an age":
@@ -279,7 +279,7 @@ func TestParseRandomLines(t *testing.T) {
 				t.Fatalf("%s: exit %d, stdout %q, stderr %q, want exit 0 and the --explain text", name, code, stdout.String(), stderr.String())
 			}
 		case p.info == "" && p.command == "list" && len(p.targets) > 0:
-			// Nothing is named anything on the empty system.
+			// No target names anything on the empty system.
 			if code != 2 || stdout.Len() != 0 || !errLine.MatchString(stderr.String()) || !strings.HasPrefix(stderr.String(), "tuksnap: nothing is named ") {
 				t.Fatalf("%s: exit %d, stdout %q, stderr %q, want exit 2 and nothing is named", name, code, stdout.String(), stderr.String())
 			}
@@ -434,7 +434,7 @@ func TestDescription(t *testing.T) {
 
 // [dgk7e]
 func TestDeleteNeedsAPickingFilter(t *testing.T) {
-	// Walks the table, so a filter option added later is sorted too: one that picks snapshots passes alone, and the rest can't stand alone.
+	// The loop walks the table, so a filter option added later is sorted too. One that picks snapshots passes alone, and the rest can't stand alone.
 	lines := [][]string{{"delete", "["}, {"delete", "]"}, {"delete", "[", "]"}}
 	picks := map[string]bool{"inc-glob": true, "exc-glob": true, "inc-regex": true, "exc-regex": true, "all": true, "older-than": true, "newer-than": true, "larger-than": true, "smaller-than": true}
 	doesnt := map[string]bool{"ignore-case": true, "no-ignore-case": true, "[": true, "]": true, "and": true, "or": true, "not": true, "explain": true, "type": true, "match": true, "recursive": true}
@@ -455,7 +455,7 @@ func TestDeleteNeedsAPickingFilter(t *testing.T) {
 			continue
 		}
 		picking++
-		// With a target, since an --exc or an age first would need a start without one.
+		// Each line has a target, since an --exc or an age first would need a start without one.
 		l := []string{"delete", "tank", "--" + s}
 		short := []string{"delete", "tank", "-" + s}
 		if spec.value != "" {
@@ -468,7 +468,7 @@ func TestDeleteNeedsAPickingFilter(t *testing.T) {
 			}
 		}
 	}
-	// --inc, --exc and their regex forms in every spelling, --all, and the 4 ages and sizes.
+	// The count covers --inc, --exc, their regex forms in every spelling, --all, and the 4 ages and sizes.
 	if picking < 20 {
 		t.Errorf("only %d spellings pick snapshots", picking)
 	}

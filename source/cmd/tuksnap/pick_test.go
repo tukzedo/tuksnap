@@ -13,7 +13,7 @@ func ago(d time.Duration) time.Time { return testNow.Add(-d) }
 
 const day = 24 * time.Hour
 
-// ZFS with sizes and paths, and Btrfs without either, as it is without quotas.
+// pickFixture returns ZFS snapshots with sizes and paths, and Btrfs snapshots without either, since a Btrfs without quotas doesn't report them.
 func pickFixture() []snapshot {
 	return []snapshot{
 		{fsType: "zfs", name: "tank/home@a_hourly", source: "tank/home", path: "/tank/home/.zfs/snapshot/a_hourly", created: ago(1 * time.Hour), size: 2_000_000},
@@ -96,7 +96,7 @@ func TestPickSteps(t *testing.T) {
 		}
 	}
 
-	// A size on a snapshot whose size isn't known, only where it's tested.
+	// A size filter on a snapshot with no known size is an error, but only where it's tested.
 	for _, line := range []string{"--larger-than 1MB", "--not --smaller-than 1MB", "--inc *_hourly --larger-than 1MB", "--inc tank/* --or --larger-than 1MB", "[ --smaller-than 1GB ]"} {
 		_, err := pickedNames(t, line, pickFixture())
 		opt := "--larger-than"
@@ -148,7 +148,7 @@ func resolveFixture() ([]dataset, []snapshot) {
 		{fsType: "zfs", name: "b/x", mountpoint: "/dup", mounted: true},
 		{fsType: "zfs", name: "c/x", mountpoint: "/dup", mounted: true},
 	}
-	// As listZFS gives them without mountinfo.
+	// The snapshots are as listZFS gives them without mountinfo.
 	zfsPaths(sets, nil)
 	var snaps []snapshot
 	for _, n := range []string{"tank@x", "tank/home@x", "tank/home@y", "tank/home/sub@x", "tank/home/sub@y", "tank/homer@x", "rpool/be1@x", "rpool/be2@x"} {
@@ -198,7 +198,7 @@ func TestResolveTargets(t *testing.T) {
 		{"--type btrfs tank", `nothing is named "tank"`},
 		{"tank --type btrfs tank/home", `nothing is named "tank/home"`},
 		{"/tank/nope/", `nothing is named "/tank/nope/"`},
-		{"/dup", `"/dup" picks more than one: a/x, b/x, and c/x`},
+		{"/dup", `"/dup" picks more than one name: a/x, b/x, and c/x`},
 	} {
 		p := parseArgs(append([]string{"list"}, strings.Fields(c.line)...))
 		if _, err := resolveTargets(sets, snaps, p.targets, p.recurse); err == nil || err.Error() != c.want {
@@ -246,7 +246,7 @@ func TestListTargetsAndFilters(t *testing.T) {
 	if got := s.calls(); len(got) != before {
 		t.Errorf("--type btrfs ran %q", got[before:])
 	}
-	// A warning, then a target error, exits 2.
+	// list prints a warning, then a target error, and exits 2.
 	s.fail(zfsListCmd.String(), "Permission denied\n", 1)
 	if code, stdout, stderr := s.run("list", "tank"); code != 2 || stdout != "" || stderr != "tuksnap: can't read the ZFS snapshots: Permission denied.\n\ntuksnap: nothing is named \"tank\".\n\n" {
 		t.Errorf("a warning then a target error: exit %d, stdout %q, stderr %q", code, stdout, stderr)
@@ -290,13 +290,13 @@ func TestPickBracketSizeScope(t *testing.T) {
 			t.Errorf("%q: got %q, err %v, want %q", c.line, strings.Join(got, " "), err, c.want)
 		}
 	}
-	// Still the size error where a bracket's step tests a Btrfs snapshot.
+	// The size error still shows where a bracket's step tests a Btrfs snapshot.
 	for _, line := range []string{"--inc *_hourly [ --larger-than 1MB ]", "--inc tank/* --or [ --larger-than 1KB ]"} {
 		if _, err := pickedNames(t, line, pickFixture()); err == nil || !strings.HasPrefix(err.Error(), "--larger-than can't tell the size of bf7/@home@") {
 			t.Errorf("%q: err %v, want the size error", line, err)
 		}
 	}
-	// Named as typed.
+	// The error names the option as typed.
 	if _, err := pickedNames(t, "--inc *_hourly -larger-than 1MB", pickFixture()); err == nil || !strings.HasPrefix(err.Error(), "-larger-than can't tell the size of bf7/@home@") {
 		t.Errorf("-larger-than: err %v, want it named as typed", err)
 	}
@@ -333,7 +333,7 @@ func TestPathlessSnapshotLeftOut(t *testing.T) {
 			t.Errorf("%q: got %q, err %v, want %q", c.line, strings.Join(got, " "), err, c.want)
 		}
 	}
-	// The line from the report, with tank mounted and tank/secure not.
+	// Here tank is mounted, but tank/secure isn't.
 	s := newStandin(t)
 	s.set(zfsListCmd.String(), strings.Join([]string{
 		"tank\tfilesystem\t1\t1\t-\t-\tyes\t/tank",

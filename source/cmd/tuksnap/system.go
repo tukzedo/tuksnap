@@ -61,7 +61,7 @@ func shellQuote(s string) string {
 	return s
 }
 
-// Only sys.dirs, never exec.LookPath, so a test's stand-in is the only one found. A relative folder is skipped, since exec would look the name up again from it, and it's unsafe as root.
+// This searches only sys.dirs and never uses exec.LookPath, so a test's stand-in is the only one found. A relative folder is skipped, since exec would look the name up again from it, which is unsafe as root.
 func (sys *system) look(name string) (string, bool) {
 	for _, d := range sys.dirs {
 		if !filepath.IsAbs(d) {

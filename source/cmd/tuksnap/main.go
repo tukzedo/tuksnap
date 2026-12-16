@@ -34,7 +34,7 @@ func runOn(sys *system, args []string, stdout, stderr io.Writer) int {
 			_, _ = fmt.Fprintf(stderr, "tuksnap: %s.\n\n", p.err)
 			return 2
 		}
-		// prune --explain prints the config's rules, which comes with the config.
+		// prune --explain prints the config's rules, so it's handled with the config.
 		switch {
 		case p.explain && p.command != "prune":
 			_, err = fmt.Fprint(stdout, explainText(p.steps))

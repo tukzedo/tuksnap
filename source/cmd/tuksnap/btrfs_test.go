@@ -11,7 +11,7 @@ import (
 
 func uid(n int) string { return fmt.Sprintf("%08d-0000-0000-0000-000000000000", n) }
 
-// As btrfs-progs prints a line of subvolume list -a -u, with an unset uuid padded to 36.
+// Returns a line as btrfs-progs prints it for subvolume list -a -u, with an unset uuid padded to 36.
 func svLine(id, top int, puuid string, otime string, uuid, path string) string {
 	l := fmt.Sprintf("ID %d gen 900 ", id)
 	if otime != "" {
@@ -24,7 +24,7 @@ func svLine(id, top int, puuid string, otime string, uuid, path string) string {
 	return l + fmt.Sprintf("uuid %-36s path %s", uuid, path)
 }
 
-// b23's layout: an unlabeled root with a flat layout and bsnaps as its own subvolume, a labeled disk mounted twice, a top level mounted at a path with a space, and a legacy ZFS mount.
+// btrfsStandin builds a mixed layout. The unlabeled root has a flat layout and bsnaps as its own subvolume, a labeled disk is mounted twice, a top level is mounted at a path with a space, and a legacy ZFS dataset is mounted too.
 func btrfsStandin(t *testing.T) *standin {
 	s := newStandin(t)
 	s.mounts(
@@ -118,7 +118,7 @@ func TestListBtrfs(t *testing.T) {
 		t.Errorf("calls %q, want zfs list, and 3 and quota status per Btrfs", got)
 	}
 
-	// The source is what Btrfs recorded, the folder's only when that's gone, and unknown outside bsnaps without one.
+	// The source is what Btrfs recorded. The bsnaps folder name gives a snapshot's source only when Btrfs has no record of the source, and a snapshot outside bsnaps with no record has an unknown source.
 	code, stdout, _ = s.run("list", "--json", "--type", "btrfs")
 	for _, w := range []string{
 		`"name": "@etc~opt@0s7kf10_20261101-020000_utcm0800_tuksnap_hourly",` + "\n      \"type\": \"btrfs\",\n      \"source\": \"@etc~opt\",\n      \"path\": \"/opt/bsnaps/@etc~opt/0s7kf10_20261101-020000_utcm0800_tuksnap_hourly\",\n      \"created\": \"2026-11-01T02:00:00-08:00\",\n      \"size\": null,",
@@ -161,7 +161,7 @@ func TestListBtrfs(t *testing.T) {
 		t.Errorf("legacy: %v, %+v, %+v", err, zsets, zsnaps)
 	}
 
-	// A target names a source by its full name, and a path where it's mounted.
+	// A target names a source by its full name or by a path where it's mounted.
 	for line, n := range map[string]int{"list --names -H bf7/@data": 1, "list --names -H /home": 2, "list --names -H @etc~opt": 1, "list --names -H /mnt/leg": 1} {
 		code, stdout, stderr := s.run(strings.Fields(line)...)
 		if code != 0 || strings.Count(stdout, "\n") != n {
@@ -242,7 +242,7 @@ func TestListBtrfsNoTimeAndMounted(t *testing.T) {
 		}
 	}
 
-	// h1 mounted whole to look through it is in use. A folder inside h2 bind mounted somewhere leaves h2 a snapshot.
+	// A mount of all of h1 means h1 is in use, so it isn't listed. A mount of only a folder inside h2 leaves h2 a snapshot.
 	b, err := os.ReadFile(s.sys.mountinfo)
 	if err != nil {
 		t.Fatal(err)
@@ -386,7 +386,7 @@ func TestBtrfsTargets(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"@data"}, `"@data" picks more than one: bf7/@data and bf9/@data`},
+		{[]string{"@data"}, `"@data" picks more than one name: bf7/@data and bf9/@data`},
 		{[]string{"/home/hidden"}, `nothing is named "/home/hidden"`},
 		{[]string{"/mnt/ro/vol/zp4"}, `nothing is named "/mnt/ro/vol/zp4"`},
 		{[]string{"--type", "zfs", "@home"}, `nothing is named "@home"`},
@@ -408,13 +408,13 @@ func TestBtrfsTargets(t *testing.T) {
 		t.Errorf("overmount: exit %d, stderr %q, got\n%s", code, stderr, stdout)
 	}
 
-	// Without labels, 2 file systems share names, and a target still picks only its own file system's snapshots.
+	// Without labels, 2 file systems share names, but a target still picks only its own file system's snapshots.
 	s.set("btrfs filesystem label /mnt/bfs/bf7", "\n")
 	s.set("btrfs filesystem label /mnt/my disk", "\n")
 	if code, stdout, stderr := s.run("list", "--names", "-H", "/mnt/my disk/@data"); code != 0 || stdout != "@data@"+h1+"\n" {
 		t.Errorf("unlabeled: exit %d, stderr %q, got\n%s", code, stderr, stdout)
 	}
-	if code, _, stderr := s.run("list", "@data"); code != 2 || !strings.Contains(stderr, `picks more than one: @data (btrfs) and @data (btrfs) at /mnt/my disk/@data`) {
+	if code, _, stderr := s.run("list", "@data"); code != 2 || !strings.Contains(stderr, `picks more than one name: @data (btrfs) and @data (btrfs) at /mnt/my disk/@data`) {
 		t.Errorf("unlabeled @data: exit %d, stderr %q", code, stderr)
 	}
 }
@@ -430,7 +430,7 @@ func TestBtrfsTargetEdges(t *testing.T) {
 		}
 		s.set(line, string(b)+strings.Join(more, "\n")+"\n")
 	}
-	// A bsnaps snapshot of @ with the same name as @home's, and a subvolume named as a ZFS pool is.
+	// Adds a bsnaps snapshot of @ with the same name as @home's, and a subvolume with the same name as a ZFS pool.
 	add("btrfs subvolume list -a -u /",
 		svLine(420, 260, "", "", uid(420), "@opt~bsnaps/@/"+h1),
 		svLine(421, 5, "", "", uid(421), "tank"),
@@ -462,7 +462,7 @@ func TestBtrfsTargetEdges(t *testing.T) {
 			t.Errorf("%q: exit %d, stderr %q, got\n%s\nwant\n%s", c.args, code, stderr, stdout, c.want)
 		}
 	}
-	if code, stdout, stderr := s.run("list", "tank"); code != 2 || stdout != "" || stderr != "tuksnap: \"tank\" picks more than one: tank (zfs) at /tank and tank (btrfs).\n\n" {
+	if code, stdout, stderr := s.run("list", "tank"); code != 2 || stdout != "" || stderr != "tuksnap: \"tank\" picks more than one name: tank (zfs) at /tank and tank (btrfs).\n\n" {
 		t.Errorf("tank: exit %d, stdout %q, stderr %q", code, stdout, stderr)
 	}
 	if code, stdout, stderr := s.run("create", "-n", "tank"); code != 0 || !strings.Contains(stdout, "zfs snapshot") {
@@ -474,7 +474,7 @@ func TestBtrfsTargetEdges(t *testing.T) {
 		t.Fatal(err)
 	}
 	base := strings.TrimSuffix(string(b), "\n")
-	// A path through a mount of its own.
+	// /srv/a/b is a mount of its own.
 	s.mounts(base, `260 31 0:60 /@data /srv/a/b rw - btrfs /dev/sdi rw,subvolid=600,subvol=/@data`)
 	if code, stdout, stderr := s.run("list", "--names", "-H", "/srv/a/b"); code != 0 || stdout != "bf9/@data@"+h1+"\n" {
 		t.Errorf("/srv/a/b: exit %d, stdout %q, stderr %q", code, stdout, stderr)
@@ -497,18 +497,18 @@ func TestPathSeenThrough(t *testing.T) {
 		code   int
 		want   string
 	}{
-		// /srv/a mounted after /srv/a/b, both on the root, so /srv/a/b is ext4 now.
+		// Both mounts are on the root and /srv/a comes after /srv/a/b, so /srv/a/b is ext4 now.
 		{[]string{deep, `261 31 8:2 / /srv/a rw - ext4 /dev/sda2 rw`}, []string{"/srv/a/b"}, 2, `nothing is named "/srv/a/b"`},
-		// The other way round, /srv/a/b is mounted on /srv/a and shows.
+		// In the other order, /srv/a/b is mounted on /srv/a and is listed.
 		{[]string{`261 31 8:2 / /srv/a rw - ext4 /dev/sda2 rw`, `260 261 0:60 /@data /srv/a/b rw - btrfs /dev/sdi rw,subvolid=600,subvol=/@data`}, []string{"/srv/a/b"}, 0, "bf9/@data@" + h1 + "\n"},
-		// mountinfo out of order doesn't change it.
+		// Mountinfo out of order gives the same result as the first case.
 		{[]string{`261 31 8:2 / /srv/a rw - ext4 /dev/sda2 rw`, deep}, []string{"/srv/a/b"}, 2, `nothing is named "/srv/a/b"`},
 		// A later mount on / itself hides everything under it.
 		{[]string{`262 31 0:99 / / rw - ext4 /dev/sda3 rw`}, []string{"/home"}, 2, `nothing is named "/home"`},
-		// A Btrfs over the ZFS mount point at /tank.
+		// A Btrfs mount is on top of the ZFS mount point at /tank.
 		{[]string{`263 253 0:60 /@data /tank rw - btrfs /dev/sdi rw,subvolid=600,subvol=/@data`}, []string{"/tank"}, 0, "bf9/@data@" + h1 + "\n"},
 		{[]string{`263 253 0:60 /@data /tank rw - btrfs /dev/sdi rw,subvolid=600,subvol=/@data`}, []string{"--type", "zfs", "/tank"}, 2, `nothing is named "/tank"`},
-		// And a ZFS over a Btrfs mount point, with the legacy dataset over /home.
+		// A ZFS dataset is on top of a Btrfs mount point, and the legacy dataset is on top of /home.
 		{[]string{`264 50 0:73 / /home rw - zfs tank/legacy rw`}, []string{"/home"}, 0, "tank/legacy@b\n"},
 		{nil, []string{"/tank"}, 0, ""},
 	} {
@@ -531,7 +531,7 @@ func TestPathSeenThrough(t *testing.T) {
 		t.Errorf("create /tank under Btrfs: exit %d, stderr %q", code, stderr)
 	}
 
-	// The tree decides, not the length of the mount point.
+	// The mount is chosen by its parent in the mount tree, not by the length of the mount point.
 	ms, err := parseMountinfo("1 0 0:1 / / rw - ext4 a rw\n2 1 0:2 / /x/y rw - ext4 b rw\n3 1 0:3 / /x rw - ext4 c rw\n4 3 0:4 / /x rw - ext4 d rw\n5 3 0:5 / /x rw - ext4 e rw\n")
 	if err != nil {
 		t.Fatal(err)
@@ -550,7 +550,7 @@ func TestPathSeenThrough(t *testing.T) {
 func TestBtrfsTopLevel(t *testing.T) {
 	h1, h2, h3 := "0s7kf0g_20261101-010000_utcm0800_tuksnap_hourly", "0s7kf10_20261101-020000_utcm0800_tuksnap_hourly", "0s7kf20_20261101-030000_utcm0800_tuksnap_hourly"
 	s := btrfsStandin(t)
-	// A snapshot on bf9 whose source is gone.
+	// A snapshot on bf9 has lost its source.
 	s.set("btrfs subvolume list -a -u /mnt/my disk", strings.Join([]string{
 		svLine(600, 5, "", "", uid(600), "@data"),
 		svLine(601, 5, "", "", uid(601), "bsnaps/@data/"+h1),
@@ -565,7 +565,7 @@ func TestBtrfsTopLevel(t *testing.T) {
 		t.Fatal(err)
 	}
 	base := strings.TrimSuffix(string(b), "\n")
-	// The root file system's top level, without a label, mounted under its own /.
+	// The root file system's top level is mounted at /mnt/top. It has no label.
 	s.mounts(base, `270 31 0:27 / /mnt/top rw - btrfs /dev/mapper/luks-x rw,subvolid=5,subvol=/`)
 	rootAll := "@/old snap\n@etc~opt@" + h2 + "\n@home/.snapshots/1/snapshot\n@home@" + h1 + "\n@var/cache@" + h3 + "\n"
 	for _, c := range []struct {
@@ -579,7 +579,7 @@ func TestBtrfsTopLevel(t *testing.T) {
 		{[]string{"--type", "btrfs", "-r", "bf7"}, "bf7/@@" + h2 + "\nbf7/@data@" + h1 + "\n"},
 		{[]string{"/mnt/top"}, ""},
 		{[]string{"-r", "/mnt/top"}, rootAll},
-		// / is @, and the top level seen under it isn't taken in, so its snapshots without a source stay out.
+		// / is @. The top level is mounted under it but isn't included, so snapshots with no source aren't listed.
 		{[]string{"-r", "/"}, "@etc~opt@" + h2 + "\n@home/.snapshots/1/snapshot\n@home@" + h1 + "\n"},
 		{[]string{"-r", "/mnt/top", "bf9"}, "@/old snap\nbf9/old/orphan\n" + strings.TrimPrefix(rootAll, "@/old snap\n") + "bf9/@data@" + h1 + "\n"},
 	} {
@@ -592,7 +592,7 @@ func TestBtrfsTopLevel(t *testing.T) {
 		t.Errorf("--type zfs bf9: exit %d, stderr %q", code, stderr)
 	}
 
-	// Without a label, the top level has a path and no name, and alone it still picks nothing.
+	// Without a label, the top level has a path but no name, so the path doesn't pick anything as a target.
 	s.set("btrfs filesystem label /mnt/my disk", "\n")
 	for _, c := range []struct {
 		args []string
@@ -638,7 +638,7 @@ func TestTopLevelAndHiddenEdges(t *testing.T) {
 	}
 	base := strings.TrimSuffix(string(b), "\n")
 
-	// A bind of bf9's top level, then a tmpfs stacked on the first mount, as the kernel parents it.
+	// A bind of bf9's top level is added, then a tmpfs is mounted on /mnt/my disk, with the bind as its parent.
 	s.mounts(base, `241 31 0:60 / /mnt/b2 rw - btrfs /dev/sdi rw,subvolid=5,subvol=/`, `242 240 0:99 / /mnt/my\040disk rw - tmpfs tmpfs rw`)
 	check(s, "bind", []tc{
 		{[]string{"/mnt/b2"}, 0, ""},
@@ -648,7 +648,7 @@ func TestTopLevelAndHiddenEdges(t *testing.T) {
 		{[]string{"-r", "bf9", "/mnt/b2", "bf9/@data"}, 0, "bf9/@data@" + h1 + "\n"},
 	})
 
-	// A tmpfs stacked on /home, and a ZFS dataset hidden at /tank but seen through a bind.
+	// A tmpfs is on /home, and another tmpfs hides a ZFS dataset at /tank, but a bind still shows it.
 	s.mounts(base, `243 50 0:99 / /home rw - tmpfs tmpfs rw`, `244 31 0:71 / /mnt/tb rw - zfs tank rw`, `245 253 0:98 / /tank rw - tmpfs tmpfs rw`)
 	check(s, "stacked", []tc{
 		{[]string{"/home"}, 2, `nothing is named "/home"`},
@@ -660,7 +660,7 @@ func TestTopLevelAndHiddenEdges(t *testing.T) {
 		t.Errorf("create /mnt/tb: exit %d, stdout %q, stderr %q", code, stdout, stderr)
 	}
 
-	// The root file system mounted at its top level rather than at @. @ was made from a snapshot and isn't mounted now, so it's listed as one.
+	// The root file system is mounted at its top level rather than at @. @ was made from a snapshot and isn't mounted now, so it's listed as one.
 	s.mounts(strings.Replace(base, `31 1 0:27 /@ / rw,noatime shared:1 - btrfs /dev/mapper/luks-x rw,ssd,space_cache=v2,subvolid=256,subvol=/@`, `31 1 0:27 / / rw,noatime shared:1 - btrfs /dev/mapper/luks-x rw,ssd,space_cache=v2,subvolid=5,subvol=/`, 1))
 	check(s, "root top level", []tc{
 		{[]string{"/"}, 0, ""},
@@ -672,7 +672,7 @@ func TestTopLevelAndHiddenEdges(t *testing.T) {
 	s.mounts(base)
 	s.set("btrfs filesystem label /mnt/my disk", "tank\n")
 	check(s, "shared label", []tc{
-		{[]string{"tank"}, 2, `"tank" picks more than one: tank (zfs) at /tank and tank (btrfs) at /mnt/my disk`},
+		{[]string{"tank"}, 2, `"tank" picks more than one name: tank (zfs) at /tank and tank (btrfs) at /mnt/my disk`},
 		{[]string{"--type", "btrfs", "-r", "tank"}, 0, "tank/@data@" + h1 + "\n"},
 		{[]string{"--type", "zfs", "-r", "tank"}, 0, "tank/legacy@b\n"},
 	})
@@ -680,17 +680,17 @@ func TestTopLevelAndHiddenEdges(t *testing.T) {
 		t.Errorf("create tank: exit %d, stdout %q, stderr %q", code, stdout, stderr)
 	}
 
-	// 2 file systems without labels share @data, and -r on one top level keeps to its own.
+	// Without labels, 2 file systems share @data, but -r on one top level lists only that file system's snapshots.
 	s.set("btrfs filesystem label /mnt/my disk", "\n")
 	s.set("btrfs filesystem label /mnt/bfs/bf7", "\n")
 	s.mounts(base, `246 31 0:51 / /mnt/bf7top rw - btrfs /dev/sdh1 rw,subvolid=5,subvol=/`)
 	check(s, "unlabeled", []tc{
 		{[]string{"-r", "/mnt/my disk"}, 0, "@data@" + h1 + "\n"},
 		{[]string{"-r", "/mnt/bf7top"}, 0, "@@" + h2 + "\n@data@" + h1 + "\n"},
-		{[]string{"@data"}, 2, `"@data" picks more than one: @data (btrfs) at /mnt/bf7top/@data and @data (btrfs) at /mnt/my disk/@data`},
+		{[]string{"@data"}, 2, `"@data" picks more than one name: @data (btrfs) at /mnt/bf7top/@data and @data (btrfs) at /mnt/my disk/@data`},
 	})
 
-	// Mountinfo that can't be read: ZFS paths come from zfs list, with no warning for --type zfs.
+	// When mountinfo can't be read, ZFS paths come from zfs list, with no warning for --type zfs.
 	s.sys.mountinfo = t.TempDir()
 	check(s, "no mountinfo", []tc{
 		{[]string{"--type", "zfs", "-r", "/tank"}, 0, "tank/legacy@b\n"},
@@ -711,7 +711,7 @@ func TestLegacyMountUnknown(t *testing.T) {
 	if _, snaps, err := listZFS(s.sys, nil); err != nil || len(snaps) != 1 || snaps[0].path != "" {
 		t.Errorf("no mounts: %v, %+v", err, snaps)
 	}
-	// Mountinfo has other mounts, but none of it.
+	// Mountinfo has other mounts, but none for the legacy dataset.
 	mounts := []mount{{id: "20", parent: "1", dev: "0:40", root: "/", point: "/tank", fsType: "zfs", source: "tank"}}
 	if _, snaps, err := listZFS(s.sys, mounts); err != nil || len(snaps) != 1 || snaps[0].path != "" {
 		t.Errorf("other mounts: %v, %+v", err, snaps)
@@ -757,10 +757,10 @@ func TestOutsideSnapshotRecurse(t *testing.T) {
 		{[]string{"-r", "@@manual"}, "@@manual\n"},
 		{[]string{"-r", "@home@manual"}, "@home@manual\n"},
 		{[]string{"-r", "/home/.snapshots/1/snapshot"}, "@home/.snapshots/1/snapshot\n"},
-		// x in bsnaps, with @home@x outside it, and y the other way round.
+		// x is in bsnaps with @home@x outside it, and y is the other way around.
 		{[]string{"-r", "@@x"}, "@@x\n"},
 		{[]string{"-r", "@@y"}, "@@y\n"},
-		// Still by source, as before.
+		// The list is still sorted by source.
 		{[]string{"@home"}, "@home/.snapshots/1/snapshot\n@home@0s7kf0g_20261101-010000_utcm0800_tuksnap_hourly\n@home@manual\n@home@x\n@home@y\n"},
 	} {
 		code, stdout, stderr := s.run(append([]string{"list", "--names", "-H"}, c.args...)...)
@@ -810,11 +810,11 @@ func TestSnapshotPathSeen(t *testing.T) {
 		want   map[string]string
 	}{
 		{"nothing hidden", nil, map[string]string{snapOnRoot: "/home/.snapshots/1/snapshot", snapOnBf7: zp4, "tank@a": "/tank/.zfs/snapshot/a", "tank/legacy@b": "/mnt/leg/.zfs/snapshot/b", "tank/off@c": ""}},
-		// Stacked on /home's own mount, and a later one on the same point as /tank's.
+		// A mount is stacked on /home's own mount, and a later one is on the same point as /tank's.
 		{"hidden", []string{`270 50 8:2 / /home rw - ext4 /dev/sda2 rw`, `271 31 0:99 / /tank rw - tmpfs tmpfs rw`, `272 31 0:99 / /mnt/leg rw - tmpfs tmpfs rw`}, map[string]string{snapOnRoot: "", "tank@a": "", "tank/legacy@b": ""}},
-		// Hidden at the mount with the longer root, so it's at the other one.
+		// The snapshot is hidden at the mount with the longer root, so its path is given through the other one.
 		{"other mount", []string{`273 31 0:99 / /mnt/ro/vol rw - tmpfs tmpfs rw`}, map[string]string{snapOnBf7: bf7}},
-		// Hidden where zfs says, and seen through a bind.
+		// The snapshot is hidden at its own mount point, but a bind mount gives its path.
 		{"bind", []string{`271 31 0:99 / /tank rw - tmpfs tmpfs rw`, `274 31 0:71 / /mnt/tb rw - zfs tank rw`}, map[string]string{"tank@a": "/mnt/tb/.zfs/snapshot/a"}},
 	} {
 		s.mounts(append([]string{base}, c.mounts...)...)
@@ -884,7 +884,7 @@ func TestSnapshotPathEdges(t *testing.T) {
 	}
 	mounts, err := parseMountinfo(strings.Join([]string{
 		`20 1 0:70 / / rw - zfs rpool rw`,
-		// A bind listed before the mount where zfs says it is.
+		// A bind comes before the mount where zfs says the dataset is.
 		`24 20 0:71 / /mnt/early rw - zfs tank rw`,
 		`21 20 0:71 / /tank rw - zfs tank rw`,
 		`22 20 0:72 / /srv/moved rw - zfs tank/moved rw`,
@@ -959,7 +959,7 @@ func TestSnapshotPathEdges(t *testing.T) {
 	}
 }
 
-// bsnaps snapshots @@x and @home@x, and a top-level snapshot of @etc~opt outside bsnaps that's also named @home@x.
+// nameClashStandin returns a stand-in with bsnaps snapshots @@x and @home@x. It also has a snapshot of @etc~opt in the top level, outside bsnaps. That snapshot is named like @home@x.
 func nameClashStandin(t *testing.T) *standin {
 	s := btrfsStandin(t)
 	add := func(line string, more ...string) {
@@ -998,7 +998,7 @@ func TestSnapshotNameClashTarget(t *testing.T) {
 	}
 	for _, target := range []string{"@home@x", "-r @home@x"} {
 		code, stdout, stderr = s.run(append([]string{"list"}, strings.Fields(target)...)...)
-		if code != 2 || stdout != "" || stderr != "tuksnap: \"@home@x\" picks more than one: @home@x at /opt/bsnaps/@home/x and @home@x from @etc~opt outside bsnaps.\n\n" {
+		if code != 2 || stdout != "" || stderr != "tuksnap: \"@home@x\" picks more than one name: @home@x at /opt/bsnaps/@home/x and @home@x from @etc~opt outside bsnaps.\n\n" {
 			t.Errorf("%s: exit %d, stdout %q, got %q", target, code, stdout, stderr)
 		}
 	}
@@ -1048,7 +1048,7 @@ func TestBtrfsQuotaSizes(t *testing.T) {
 		"1/403       99999999999  99999999999   <2 member qgroups>",
 	}, "\n")+"\n")
 	s.set("btrfs quota rescan -s /", "no rescan operation in progress\n")
-	// Simple quotas, and full ones waiting on a rescan, give numbers that aren't a snapshot's size.
+	// Simple quotas give numbers that aren't a snapshot's size, and so do full ones that wait on a rescan.
 	s.set("btrfs quota status /mnt/bfs/bf7", quotaStatus("/mnt/bfs/bf7", "squota (simplified accounting)", "no"))
 	s.set("btrfs qgroup show --raw /mnt/bfs/bf7", qgroupHead+"0/500  9000  9000  @/bsnaps/@data/x\n0/501  9000  9000  @/0_zp4/bsnaps/@/x\n")
 	s.set("btrfs quota status /mnt/my disk", quotaStatus("/mnt/my disk", "qgroup (full accounting)", "yes (rescan needed)"))
@@ -1091,7 +1091,7 @@ func TestBtrfsQuotaSizes(t *testing.T) {
 		t.Errorf("--json sizes:\n%s", stdout)
 	}
 
-	// A size picks where it's known, and is still an error where it isn't.
+	// A size option picks snapshots where the size is known, but it's still an error where it isn't.
 	if code, stdout, stderr := s.run("list", "--names", "-H", "--larger-than", "2MB", "@home"); code != 0 || stdout != "@home/.snapshots/1/snapshot\n" {
 		t.Errorf("--larger-than 2MB @home: exit %d, stderr %q, got %q", code, stderr, stdout)
 	}
@@ -1123,7 +1123,7 @@ func TestBtrfsQuotaWarnings(t *testing.T) {
 		t.Errorf("exit %d, stderr\n%s\nstdout\n%s", code, stderr, stdout)
 	}
 	checkSpacing(t, "warnings", stderr, false)
-	// Only the rescan -s before qgroup show, on the 2 where it ran.
+	// Only a rescan -s before qgroup show is expected, and only on / and bf7.
 	rescans := map[string]int{}
 	for _, c := range s.calls() {
 		if c == "btrfs qgroup show --raw /mnt/my disk" {
@@ -1137,7 +1137,7 @@ func TestBtrfsQuotaWarnings(t *testing.T) {
 		t.Errorf("rescan -s ran %v, want once on / and bf7, where qgroup show failed or couldn't be read", rescans)
 	}
 
-	// Without the rescan status, before qgroup show or after, partial counts can't be told from sizes.
+	// Without the rescan status, partial counts can't be told from sizes. That's true whether the status is read before qgroup show or after.
 	s.set("btrfs qgroup show --raw /mnt/bfs/bf7", qgroupHead+"0/500  9000  9000  @/bsnaps/@data/x\n")
 	s.fail("btrfs quota rescan -s /mnt/bfs/bf7", "ERROR: could not obtain quota rescan status: Operation not permitted\n", 1)
 	for _, when := range []string{"before", "after"} {
@@ -1288,27 +1288,27 @@ func TestBtrfsQuotaSysfs(t *testing.T) {
 			t.Errorf("%s: bf9 size shown %v, got\n%s", name, !want, stdout)
 		}
 	}
-	// Simple quotas, and full ones waiting on a rescan, are unknown.
+	// The sizes are unknown for simple quotas, and for full ones that wait on a rescan.
 	shown("no mode file, squota, inconsistent", "/")
 	s.write(filepath.Join(s.sys.sysfs, "0f0f0f0f-0000-0000-0000-000000000000", "qgroups", "inconsistent"), "0\n")
 	shown("rescan done", "/", "/mnt/my disk")
-	// 2 folders that claim one device can't be told apart.
+	// Two sysfs folders list the device, so neither can be picked.
 	sysfs("366abd9f-19a3-4b73-bcf5-8c41c3066779", map[string]string{"devices/sdi": ""})
 	shown("2 folders with sdi", "/")
 	if err := os.RemoveAll(filepath.Join(s.sys.sysfs, "366abd9f-19a3-4b73-bcf5-8c41c3066779")); err != nil {
 		t.Fatal(err)
 	}
-	// Quotas off, where the kernel has no qgroups folder.
+	// Quotas are off where the kernel has no qgroups folder.
 	if err := os.RemoveAll(filepath.Join(s.sys.sysfs, "0f0f0f0f-0000-0000-0000-000000000000", "qgroups")); err != nil {
 		t.Fatal(err)
 	}
 	shown("quotas off", "/")
-	// A mount source whose device no folder has, such as a link that isn't there.
+	// No folder has the mount source's device when the device link is missing.
 	if err := os.Remove(filepath.Join(root, "dev", "dm-0")); err != nil {
 		t.Fatal(err)
 	}
 	shown("no folder for the source")
-	// Only a device's own name, never the devices folder itself, with one file system that any name would match.
+	// Only a device's own name matches. The devices folder itself never does, even with one file system that any name would match.
 	one := &system{sysfs: t.TempDir()}
 	if err := os.MkdirAll(filepath.Join(one.sysfs, "0f0f", "devices", "sdi"), 0o755); err != nil {
 		t.Fatal(err)
@@ -1322,14 +1322,14 @@ func TestBtrfsQuotaSysfs(t *testing.T) {
 		t.Errorf("source /dev/sdi gave %q, %v", dir, ok)
 	}
 
-	// quota status that runs wins over sysfs.
+	// A quota status that runs wins over sysfs.
 	s.set("btrfs quota status /", "Quotas on /:\n  Enabled: no\n")
 	if err := os.Remove(s.fixture("btrfs quota status /") + ".rc"); err != nil {
 		t.Fatal(err)
 	}
 	s.write(filepath.Join(root, "dev", "dm-0"), "")
 	shown("quota status says off")
-	// No sysfs, as on the empty test system and off Linux.
+	// There's no sysfs, as on the empty test system and off Linux.
 	s.fail("btrfs quota status /", "btrfs quota: unknown token 'status'\n", 1)
 	s.sys.sysfs = ""
 	shown("no sysfs")
@@ -1412,7 +1412,7 @@ func TestBtrfsQuotaSysfsEdges(t *testing.T) {
 		t.Errorf("rescan -s ran on %q, want only /", rescans)
 	}
 
-	// bf7's link is followed: its folder says full quotas once its mode does.
+	// bf7's link is followed, so its sysfs folder shows full quotas once its mode file contains qgroup.
 	sysfs("bbbb", "qgroups/mode", "qgroup\n")
 	s.set("btrfs quota rescan -s /mnt/bfs/bf7", "rescan operation running (current key 7)\n")
 	s.clearCalls()
@@ -1430,7 +1430,7 @@ func TestPathTargetCleaned(t *testing.T) {
 		code int
 		want string
 	}{
-		// tank has no snapshots, so a pick is a clean exit with nothing listed.
+		// tank has no snapshots, so list with it as the target exits cleanly and doesn't list anything.
 		{[]string{"/tank/"}, 0, ""},
 		{[]string{"//tank"}, 0, ""},
 		{[]string{"/mnt/leg/"}, 0, "tank/legacy@b\n"},

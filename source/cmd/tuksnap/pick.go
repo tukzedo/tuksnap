@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-// A filter step made ready to test, so each pattern compiles once however many snapshots there are.
+// This is a filter step that's ready to test, so each pattern compiles once however many snapshots there are.
 type pickStep struct {
 	filterStep
 	re     *regexp.Regexp
@@ -97,7 +97,7 @@ func pick(steps []filterStep, snaps []snapshot, now time.Time) ([]snapshot, erro
 	return out, nil
 }
 
-// A line starts empty, inside a bracket too. add tests what isn't in the list yet, and keep and remove test what is. scope is what the step containing a bracket tests, so a size inside one is no error on a snapshot an earlier step left out. nil is every snapshot. unknown is what a step couldn't test, a snapshot without a path under a path pattern. That step leaves it out, whatever it does, and to the step containing the bracket it's unknown too, so --not can't put it back. Only a later add that matches it brings it in. So a line never picks what it can't test, and an --exc path keeps what it was meant to while the dataset isn't mounted. See Filters in design.md.
+// A line starts empty, inside a bracket too. scope is what the step that contains a bracket tests, and nil means every snapshot. unknown marks a snapshot that a step couldn't test, such as one without a path under a path pattern, and a line never picks it. See Filters in design.md.
 func applySteps(steps []pickStep, snaps []snapshot, scope []bool, now time.Time) (in, unknown []bool, err error) {
 	in = make([]bool, len(snaps))
 	unknown = make([]bool, len(snaps))
@@ -131,7 +131,7 @@ func applySteps(steps []pickStep, snaps []snapshot, scope []bool, now time.Time)
 	return in, unknown, nil
 }
 
-// --type is tested outside --not, so --type zfs --not --older-than 1d never picks a Btrfs snapshot. known is false when the step can't tell, as applySteps says.
+// --type is tested outside --not, so --type zfs --not --older-than 1d never picks a Btrfs snapshot. known is false when the step can't tell. See the comment on applySteps.
 func (st *pickStep) matches(s *snapshot, now time.Time, bracket, bracketUnknown []bool, i int) (m, known bool, err error) {
 	if st.fsType != "" && st.fsType != "all" && st.fsType != s.fsType {
 		return false, true, nil
@@ -159,7 +159,7 @@ func (st *pickStep) matches(s *snapshot, now time.Time, bracket, bracketUnknown 
 		m = now.Sub(s.created) < st.span
 	case "larger-than", "smaller-than":
 		if s.size < 0 {
-			return false, true, fmt.Errorf("%s can't tell the size of %s, since Btrfs knows a snapshot's size only with full quotas on, rather than simple ones, and not while they wait for a rescan or while one runs. Quotas make sizes known, but they slow every write, and with many snapshots a create or a delete can hang the system. Use --type zfs to leave Btrfs out", st.shown(), s.name)
+			return false, true, fmt.Errorf("%s can't tell the size of %s. Btrfs has a snapshot's size only with full quotas on. Simple quotas don't give one, and neither does a pending or running rescan. Quotas make sizes known, but they slow every write, and with many snapshots a create or a delete can hang the system. Use --type zfs to leave Btrfs out", st.shown(), s.name)
 		}
 		c := new(big.Rat).SetInt64(s.size).Cmp(st.limit)
 		m = (c > 0 && st.name == "larger-than") || (c < 0 && st.name == "smaller-than")
@@ -231,7 +231,7 @@ func matchTarget(sets []dataset, snaps []snapshot, t target) (foundSets []datase
 	return foundSets, foundSnaps
 }
 
-// A name that comes up twice, such as a snapshot outside bsnaps named as a bsnaps one is, gets its path where it has one, so the error says which is which. Without a path, a snapshot gets its source and whether it's outside bsnaps. A dataset gets its file system type and its first path.
+// A name that comes up twice gets its path where it has one, so the error says which is which. An example is a snapshot outside bsnaps that has the name of a bsnaps one. Without a path, a snapshot gets its source and whether it's outside bsnaps. A dataset gets its file system type and its first path.
 func foundNames(sets []dataset, snaps []snapshot, found []int) []string {
 	var out, tells []string
 	for _, d := range sets {
@@ -290,7 +290,7 @@ func setUnder(c, d dataset) bool {
 // Names alone can clash across 2 Btrfs file systems without labels. A dataset's name is unique on its own file system, but a snapshot's isn't, so snapshots are tracked by their place in snaps.
 func fsKey(fsID, name string) string { return fsID + "\x00" + name }
 
-// Each target names one dataset or snapshot, read as typed. -r takes in what's under each one. No target is every snapshot. A Btrfs snapshot belongs to the subvolume Btrfs recorded as its source, wherever it is. See Targets in design.md.
+// Each target names one dataset or snapshot, read as typed. -r takes in what's under each one. Without a target, the result is every snapshot. A Btrfs snapshot belongs to the subvolume Btrfs recorded as the snapshot's source, wherever the snapshot is. See Targets in design.md.
 func resolveTargets(sets []dataset, snaps []snapshot, targets []target, recurse bool) ([]snapshot, error) {
 	if len(targets) == 0 {
 		return snaps, nil
@@ -311,10 +311,10 @@ func resolveTargets(sets []dataset, snaps []snapshot, targets []target, recurse 
 		case len(found) == 0:
 			return nil, fmt.Errorf("nothing is named %q", t.name)
 		case len(found) > 1:
-			return nil, fmt.Errorf("%q picks more than one: %s", t.name, joinAnd(found))
+			return nil, fmt.Errorf("%q picks more than one name: %s", t.name, joinAnd(found))
 		}
 		for _, d := range foundSets {
-			// -r on a top level is every snapshot on the file system, as on a ZFS pool, those without a known source too.
+			// -r on a top level is every snapshot on the file system, as on a ZFS pool. That includes snapshots without a known source.
 			if d.topLevel() {
 				wholeFS[d.fsID] = wholeFS[d.fsID] || recurse
 				continue

@@ -37,7 +37,7 @@ func listCommands(sys *system, fsType string, mounts []mount) []command {
 	return cmds
 }
 
-// A program that isn't found is left out, since it wouldn't run. With nothing to run, it says only what fsType had it look for.
+// A program that isn't found is left out, since it wouldn't run. With nothing to run, dryRunText says only what fsType had listCommands look for.
 func dryRunText(cmds []command, fsType string) string {
 	if len(cmds) == 0 {
 		switch fsType {
@@ -149,7 +149,7 @@ func compareParts(a, b string) int {
 	}
 }
 
-// IEC units with 3 significant figures, as 1.23 GiB, 12.3 MiB and 123 KiB. Under 1024 is plain bytes.
+// IEC units with 3 significant figures, as 1.23 GiB, 12.3 MiB, and 123 KiB. Under 1024 is plain bytes.
 func formatSize(n int64) string {
 	if n < 0 {
 		return "-"
@@ -283,7 +283,7 @@ func listJSON(snaps []snapshot, loc *time.Location) string {
 	enc := json.NewEncoder(&b)
 	enc.SetEscapeHTML(false)
 	enc.SetIndent("", "  ")
-	// Only plain strings, numbers and bools, which can't fail to encode.
+	// Only plain strings, numbers, and bools, which can't fail to encode.
 	_ = enc.Encode(doc)
 	return b.String()
 }

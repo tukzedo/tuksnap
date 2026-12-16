@@ -6,7 +6,7 @@ const (
 	cronEnd   = "# END tuksnap"
 )
 
-// Fixed rather than where this binary runs from, since install.bash always puts it here and a go run or test path would be wrong in cron. Cron's short PATH is why it's absolute.
+// A fixed path, since install.bash always puts the binary here and a go run or test path would be wrong in cron. It's absolute because cron's PATH is short.
 const cronExe = "/usr/local/sbin/tuksnap"
 
 // Solaris cron doesn't read */15.

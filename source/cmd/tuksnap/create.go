@@ -8,10 +8,10 @@ import (
 	"time"
 )
 
-// ZFS takes a dataset or snapshot name of at most 255 bytes, the 256 of ZFS_MAX_DATASET_NAME_LEN less the NUL.
+// ZFS takes a dataset or snapshot name of at most 255 bytes.
 const maxZFSNameLen = 255
 
-const notZFSTail = ". Only ZFS datasets work so far, by name or by where they're mounted, since Btrfs and other paths aren't built yet"
+const notZFSTail = ". Only ZFS datasets work so far, by name or by where they're mounted. Btrfs and path targets aren't supported yet"
 
 var (
 	keyEpoch = time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -54,7 +54,7 @@ func snapshotName(now time.Time, loc *time.Location, desc string) (string, error
 	return name, nil
 }
 
-// The datasets the targets name, in the order given, as Targets in design.md reads them. Under -r, one under another target is left out, since zfs snapshot -r takes it in anyway.
+// This returns the datasets the targets name, in the order given, as Targets in design.md describes. Under -r, one under another target is left out, since zfs snapshot -r takes it in anyway.
 func createDatasets(sets []dataset, snaps []snapshot, targets []target, recurse bool) ([]string, error) {
 	var picked []string
 	for _, t := range targets {
@@ -69,9 +69,9 @@ func createDatasets(sets []dataset, snaps []snapshot, targets []target, recurse 
 		case len(found) == 0:
 			return nil, fmt.Errorf("no ZFS dataset is named %q%s", t.name, notZFSTail)
 		case len(found) > 1:
-			return nil, fmt.Errorf("%q picks more than one: %s", t.name, joinAnd(found))
+			return nil, fmt.Errorf("%q picks more than one name: %s", t.name, joinAnd(found))
 		case len(foundSnaps) == 1:
-			return nil, fmt.Errorf("%q is a snapshot, and create takes the dataset to snapshot", t.name)
+			return nil, fmt.Errorf("%q is a snapshot, but create takes the dataset to snapshot", t.name)
 		}
 		picked = append(picked, foundSets[0].name)
 	}
@@ -91,18 +91,18 @@ func createDatasets(sets []dataset, snaps []snapshot, targets []target, recurse 
 	return out, nil
 }
 
-// One zfs snapshot per pool, in the order the pools first appear, since ZFS refuses one call that spans pools. Each pool's targets share a call, so they're taken at the same moment. Its errors are exit 2, as list's target errors are.
+// This builds one zfs snapshot call per pool, in the order the pools first appear, since ZFS refuses one call that spans pools. Each pool's targets share a call, so they're taken at the same moment. Its errors end the run with exit 2, as list's target errors do.
 func createCommands(sets []dataset, snaps []snapshot, p parsed, name string) ([]command, error) {
 	picked, err := createDatasets(sets, snaps, p.targets, p.recurse)
 	if err != nil {
 		return nil, err
 	}
-	// The description's own limit leaves out the dataset, which only now is known. -r makes a snapshot on every child too.
+	// The description's own limit leaves out the dataset, which is known only now. -r makes a snapshot on every child too.
 	for _, d := range sets {
 		for _, top := range picked {
 			if d.name == top || (p.recurse && strings.HasPrefix(d.name, top+"/")) {
 				if full := d.name + "@" + name; len(full) > maxZFSNameLen {
-					return nil, fmt.Errorf("%s would be %d characters, and ZFS takes at most %d", full, len(full), maxZFSNameLen)
+					return nil, fmt.Errorf("%s would be %d characters, but ZFS takes at most %d", full, len(full), maxZFSNameLen)
 				}
 			}
 		}
@@ -126,7 +126,7 @@ func createCommands(sets []dataset, snaps []snapshot, p parsed, name string) ([]
 	return cmds, nil
 }
 
-// Only the dry run on ZFS targets is built. One read-only zfs list checks that each target is a ZFS dataset, and nothing is snapshotted.
+// Only the dry run on ZFS targets is built. A read-only zfs list checks that each target is a ZFS dataset, and nothing is snapshotted.
 func runCreate(sys *system, p parsed, stdout, stderr io.Writer) (int, error) {
 	if !p.dryRun || len(p.targets) == 0 {
 		_, err := fmt.Fprint(stdout, notYetText)
