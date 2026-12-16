@@ -105,6 +105,24 @@ Items are sorted as the notes in [Template](#template) say. A milestone is a Tas
 	- Sweep: btrfsCommands and btrfsSizeCommands in btrfs.go, and the warnings in listBtrfs that name the first mount.
 	- Note: A fix could run the reads through the first mount whose mount point still shows that file system. That would also stop the reads from running on another file system. seenThrough already checks whether a mount point still shows a file system.
 
+- install.bash fails where BusyBox wget is the only downloader
+	- ID: 2026121610071000
+	- Type: Bug
+	- Status: Queued
+	- Severity: Avg
+	- Opened: 20261216-100710
+	- Opened by: t00mietum
+	- Target OS: Linux
+	- Version and build: v1.0.0-alpha.1
+	- Steps to reproduce: As root in the `bash:3.2` image, which is Alpine with BusyBox and no curl, run `bash install.bash --yes`.
+	- Incorrect behavior: It stops with "couldn't read the release list", says to check the network, and prints BusyBox's usage text.
+	- Expected behavior: It installs with BusyBox wget, or says plainly that it needs curl or GNU wget.
+	- Reproduced: 20261216, on the v1.0.0-alpha.1 installer. It installed fine once curl was added.
+	- Possible cause: The wget calls pass `--content-on-error`, `--https-only`, and `--show-progress`, which only GNU wget has.
+	- Estimated effort: Low
+	- Target version: v1.0.0-alpha.2
+	- Note: The installer came from silkterm's, so the sister projects' copies probably have the same bug.
+
 - CICD reset: CICD process gaps
 	- ID: 2026121414195952
 	- Type: Task
