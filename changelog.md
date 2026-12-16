@@ -26,7 +26,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Notes
 
-- This is the first prerelease, and it's for Linux on x86_64 and arm64. `list` works, and `create`, `install`, and `uninstall` have a dry run. The other commands check their arguments and then say they aren't built yet.
+- This is the first prerelease, with builds for Linux on x86_64 and arm64. `list` works - but for now, `create`, `install`, and `uninstall` only do a dry run. The other commands check their arguments and then state that they aren't built yet.
 
 ### Added
 
