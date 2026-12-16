@@ -7,9 +7,7 @@
 <!-- TOC ignore:true -->
 # tuksnap
 
-![Status: design](https://img.shields.io/badge/status-design-lightgrey) ![Go version](https://img.shields.io/github/go-mod/go-version/tukzedo/tuksnap?filename=source%2Fgo.mod) [![License: GPL-2.0-or-later](https://img.shields.io/badge/license-GPL--2.0--or--later-blue)](license.txt)
-
-<!-- ![Release](https://img.shields.io/github/v/release/tukzedo/tuksnap?include_prereleases) -->
+[![Latest release](https://img.shields.io/github/v/release/tukzedo/tuksnap?include_prereleases&sort=semver)](https://github.com/tukzedo/tuksnap/releases) ![Status: alpha](https://img.shields.io/badge/status-alpha-orange) ![Go version](https://img.shields.io/github/go-mod/go-version/tukzedo/tuksnap?filename=source%2Fgo.mod) [![License: GPL-2.0-or-later](https://img.shields.io/badge/license-GPL--2.0--or--later-blue)](license.txt)
 
 Manages ZFS and/or Btrfs snapshots on a schedule, and prunes them on a standard 'GFS' plan. You can also list, create, delete, and roll back snapshots by hand, with filters. Rolling back to a snapshot is instant, where a restore from a backup can take hours or days.
 
@@ -52,6 +50,8 @@ tank/home@0s7sxcf_20261103-114207_utcm0800_before-kernel-upgrade
 ## Status
 
 The design is in [project/design.md](project/design.md), and it's still a draft. The rest of this page is what v1.0.0 *will* do.
+
+v1.0.0-alpha.1 lists snapshots on ZFS and Btrfs, and has a dry run of `create`, `install`, and `uninstall`. The other commands aren't built yet.
 
 The first release candidate is planned for Linux on Intel. macOS, FreeBSD, and illumos will come after that. (All on x86_64 and ARM64.)
 
@@ -169,7 +169,7 @@ The config is `/etc/tuksnap/config.shcl`. `auto` and `prune` need it, but the ot
 
 ## Installation
 
-There's no release yet. Once there is, packages will be on the [releases page](https://github.com/tukzedo/tuksnap/releases), and the script below will install the newest build.
+The newest build is on the [releases page](https://github.com/tukzedo/tuksnap/releases), and the script below installs it. There are no packages yet.
 
 ### Direct stable and dev install scripts
 
@@ -191,7 +191,7 @@ CGO_ENABLED=0 go build -o tuksnap ./cmd/tuksnap
 sudo install -m 0755 tuksnap /usr/local/sbin/
 ~~~
 
-tuksnap builds, but it doesn't do anything yet.
+So far, tuksnap only lists snapshots, and has a dry run of `create`, `install`, and `uninstall`.
 
 ## Set up development environment
 

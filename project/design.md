@@ -642,29 +642,25 @@ A run doesn't save anything for the next one. Each run reads what it needs from 
 ## Plan
 
 1. Version 1.0.0-alpha.1. The code builds, and takes every command and option in this design:
-	- It checks the arguments against each other, and nothing else. It doesn't look at the system, run `zfs` or `btrfs`, or read a config file.
-	- `--help`, `--version`, `--about`, `--donate`, and `--explain` do their whole job, since none of them needs the system.
-	- A command whose arguments pass says it isn't done yet, and exits 0. A bad argument prints an error and exits with a code other than 0.
-
-2. Version 1.0.0-alpha.2. It's meant to be quick:
-	- Every option parses as this design says now.
+	- Every option parses as this design says, and is checked against the others. A bad argument prints an error and exits with a code other than 0.
+	- `--help`, `--version`, `--about`, `--donate`, and `--explain` do their whole job.
 	- The filters, `--explain`, and `list` work on ZFS and Btrfs. `list --dry-run` prints the commands it would run, without running them.
 	- `--dry-run` works on `create` with ZFS targets, and on `install` and `uninstall`. `create` reads the system only to check that each target is a ZFS dataset.
-	- Any other command still says it isn't done yet.
+	- Any other command says it isn't done yet, and exits 0.
 
-3. `create` and `delete` on ZFS, with the preview.
+2. `create` and `delete` on ZFS, with the preview.
 
-4. The retention plan, `auto`, `prune`, and the cron entry.
+3. The retention plan, `auto`, `prune`, and the cron entry.
 
-5. Btrfs, with the bsnaps layout.
+4. Btrfs, with the bsnaps layout.
 
-6. `rollback` on ZFS and Btrfs.
+5. `rollback` on ZFS and Btrfs.
 
-7. Version 1.0.0-rc.1, on Linux and Intel.
+6. Version 1.0.0-rc.1, on Linux and Intel.
 
-8. After that come macOS, FreeBSD, and illumos, each on Intel and ARM. Then comes Snapper's layout.
+7. After that come macOS, FreeBSD, and illumos, each on Intel and ARM. Then comes Snapper's layout.
 
-9. Version 2, with boot environments.
+8. Version 2, with boot environments.
 
 ## Needs more thought
 
