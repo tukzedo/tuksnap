@@ -45,7 +45,7 @@ type optSpec struct {
 	scope scope
 }
 
-// Every spelling, without its dashes. One dash or two both work, so -h, --h, -help and --help are all the same.
+// Every spelling, without its dashes. One dash or two both work, so -h, --h, -help, and --help are all the same.
 var options = func() map[string]optSpec {
 	m := map[string]optSpec{}
 	add := func(spec optSpec, spellings ...string) {
@@ -124,7 +124,7 @@ type parsed struct {
 	yes      bool
 	dryRun   bool
 	force    bool
-	level    string // quiet, verbose or vv; "" means verbose
+	level    string // quiet, verbose, or vv; "" means verbose
 	levelArg string // as typed, for the error
 	config   string
 	hasConf  bool
@@ -268,7 +268,7 @@ func parseArgs(args []string) parsed {
 
 	switch {
 	case !p.hasCmd:
-		p.fail("no command given. Run tuksnap --help for the list")
+		p.fail("no command was given. Run tuksnap --help for the list")
 	case !commands[p.command]:
 		p.fail("%q isn't a command. Run tuksnap --help for the list", p.command)
 	default:
@@ -294,7 +294,7 @@ func parseArgs(args []string) parsed {
 	return p
 }
 
-// The key, time and offset in front of a description take 33 bytes, which leaves this much of the 255 that ZFS and Btrfs both allow. A ZFS dataset's name counts too, but that can't be checked until the target is known.
+// The key, time, and offset in front of a description take 33 bytes, which leaves this much of the 255 that ZFS and Btrfs both allow. A ZFS dataset's name counts too, but that can't be checked until the target is known.
 const maxDescLen = 255 - len("0s7kf0g_20261101-010000_utcm0800_")
 
 // What each command needs from the line. Only the line is checked, never the system, so refusing to roll back the running root comes in a later step.
@@ -365,7 +365,7 @@ func isMode(name string) bool {
 	return name == "ignore-case" || name == "no-ignore-case" || name == "type" || name == "match"
 }
 
-// -i, --type, a bracket or --explain alone doesn't pick anything, so it can't stand in for a filter.
+// -i, --type, a bracket, or --explain alone doesn't pick anything, so it can't stand in for a filter.
 func picksSnapshots(name string) bool {
 	return filterKind(name) != "keep" || strings.HasSuffix(name, "-than")
 }

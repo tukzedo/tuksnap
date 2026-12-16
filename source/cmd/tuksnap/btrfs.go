@@ -38,7 +38,7 @@ func btrfsFileSystems(mounts []mount) []btrfsFS {
 	return out
 }
 
-// 3 reads per file system, on its first mount. -a prints every path from the top of the file system, where without it a path under the mounted subvolume is printed from there.
+// btrfsCommands reads each file system 3 times, on its first mount. -a prints every path from the top of the file system, but without it a path is printed from the mounted subvolume.
 func btrfsCommands(fsys btrfsFS) []command {
 	mnt := fsys.mounts[0].point
 	return []command{
@@ -49,7 +49,7 @@ func btrfsCommands(fsys btrfsFS) []command {
 	}
 }
 
-// In the order they run. The rest run only when quota status says full quotas are on, but a dry run lists all 4. rescan -s takes no other option, since -w starts a rescan.
+// The commands are listed in the order they run. Quota status runs first, and the other 3 run only when it reports full quotas are on, but a dry run lists all 4. rescan -s doesn't take any other option, since -w starts a rescan.
 func btrfsSizeCommands(fsys btrfsFS) []command {
 	mnt := fsys.mounts[0].point
 	rescan := command{"btrfs", []string{"quota", "rescan", "-s", mnt}}
@@ -61,7 +61,7 @@ func btrfsSizeCommands(fsys btrfsFS) []command {
 	}
 }
 
-// A snapshot's size is its qgroup's exclusive bytes, as ZFS's used is. nil is unknown: quotas off, simple quotas, or quotas waiting on a rescan or in one, none of them a warning. Simple quotas count an extent against the subvolume that first wrote it, so their count doesn't show what deleting a snapshot frees.
+// A snapshot's size is its qgroup's exclusive bytes, as ZFS's used is. A nil map means the sizes are unknown. That happens with quotas off, with simple quotas, and while a rescan waits or runs, and none of those is a warning. Simple quotas count an extent against the subvolume that first wrote it, so their count doesn't show what deleting a snapshot frees.
 func btrfsSizes(sys *system, fsys btrfsFS) (map[string]int64, error) {
 	cmds := btrfsSizeCommands(fsys)
 	status, err := sys.output(cmds[0])
@@ -73,7 +73,7 @@ func btrfsSizes(sys *system, fsys btrfsFS) (map[string]int64, error) {
 	if !full {
 		return nil, nil
 	}
-	// A rescan on quotas that were up to date zeroes every count and leaves Inconsistent at no, so quota status can't show it. Asked before and after qgroup show, since one that ends or starts in between leaves the partial counts it read. One that starts after the first and ends before the second still gets by.
+	// A rescan on quotas that were up to date zeroes every count and leaves Inconsistent at no, so quota status can't show that the counts are zero. The rescan status is read before and after qgroup show, because a rescan that starts or ends in between leaves partial counts. A rescan that starts after the first read and ends before the second isn't caught.
 	if ok, err := rescanDone(sys, cmds[1]); !ok {
 		return nil, err
 	}
@@ -100,7 +100,7 @@ func rescanDone(sys *system, c command) (bool, error) {
 	return noRescan(out), nil
 }
 
-// What quota status reads: no qgroups folder is quotas off, and no mode file a kernel from before simple quotas. Anything that can't be read is unknown.
+// This reads the same sysfs files that quota status reads. A missing qgroups folder means quotas are off, and a missing mode file means a kernel from before simple quotas. Anything that can't be read is unknown.
 func sysfsFullQuotas(sys *system, fsys btrfsFS) bool {
 	dir, ok := btrfsSysfsDir(sys, fsys.mounts[0].source)
 	if !ok {
@@ -117,7 +117,7 @@ func sysfsFullQuotas(sys *system, fsys btrfsFS) bool {
 	return err == nil && mode == "qgroup" && strings.TrimSpace(string(b)) == "0"
 }
 
-// The file system's folder is named by its fsid, which mountinfo doesn't give, so it's the one whose devices folder contains the device it's mounted from, by the kernel's name, such as dm-0 for a /dev/mapper link. A source that isn't there, as in a container, is tried by its own name.
+// The file system's folder is named by its fsid, which mountinfo doesn't give. So it's the folder whose devices folder contains the device the file system is mounted from, by the kernel's name, such as dm-0 for a /dev/mapper link. A source that isn't there, as in a container, is tried by its own name.
 func btrfsSysfsDir(sys *system, source string) (string, bool) {
 	if sys.sysfs == "" || !filepath.IsAbs(source) {
 		return "", false
@@ -140,7 +140,7 @@ func btrfsSysfsDir(sys *system, source string) (string, bool) {
 			found = append(found, d)
 		}
 	}
-	// A device is in one file system only, but a wrong folder would pass off another one's quota state.
+	// A device is in one file system only, but a wrong folder would give another file system's quota state.
 	if len(found) != 1 {
 		return "", false
 	}
@@ -259,7 +259,7 @@ func parseSubvolLine(line string) (subvolLine, error) {
 	if sl.id == "" || sl.path == "" {
 		return sl, fmt.Errorf("a line from btrfs subvolume list can't be read: %q", line)
 	}
-	// -a marks a path that isn't under the mounted subvolume, and it's still from the top.
+	// -a marks a path that isn't under the mounted subvolume, but the path is still from the top.
 	sl.path = strings.TrimPrefix(sl.path, "<FS_TREE>/")
 	return sl, nil
 }
@@ -281,7 +281,7 @@ func parseSubvolList(out string) ([]subvolLine, error) {
 	return lines, nil
 }
 
-// btrfs not being installed is no warning, as with zfs. A file system that can't be read is one warning, and the rest are still listed.
+// btrfs not being installed isn't a warning, as with zfs. A file system that can't be read is one warning, and the rest are still listed.
 func listBtrfs(sys *system, mounts []mount) ([]dataset, []snapshot, []string) {
 	if _, ok := sys.look("btrfs"); !ok {
 		return nil, nil, nil
@@ -320,7 +320,7 @@ func listBtrfs(sys *system, mounts []mount) ([]dataset, []snapshot, []string) {
 	return sets, snaps, warnings
 }
 
-// Names follow Filters in design.md. A bsnaps snapshot's subvolume is the one Btrfs recorded as its source, and the folder's name only when that's gone, since a subvolume such as @etc~opt can have a ~ of its own.
+// Names follow Filters in design.md. A bsnaps snapshot's subvolume is the one Btrfs recorded as its source. The folder's name is used only when that's gone. A subvolume such as @etc~opt can have a ~ of its own, so the name can't be split reliably.
 func btrfsSnapshots(fsys btrfsFS, labelOut, allOut, snapOut string, sizes map[string]int64, loc *time.Location) ([]dataset, []snapshot, error) {
 	all, err := parseSubvolList(allOut)
 	if err != nil {
@@ -341,7 +341,7 @@ func btrfsSnapshots(fsys btrfsFS, labelOut, allOut, snapOut string, sizes map[st
 	isSnap := map[string]bool{}
 	var kept []subvolLine
 	for _, sl := range snapLines {
-		// A mounted one is in use, such as a root a rollback made from a snapshot, so it's a source a target can name.
+		// A mounted one is in use, such as a root made by a rollback from a snapshot, so it's a source that a target can name.
 		if mountedAt[sl.path] {
 			continue
 		}
@@ -350,7 +350,7 @@ func btrfsSnapshots(fsys btrfsFS, labelOut, allOut, snapOut string, sizes map[st
 	}
 	snapLines = kept
 	byUUID := map[string]string{}
-	// subvolume list never prints the top level. It's named by the label alone, as a ZFS pool's top dataset is by the pool, and by its path alone without a label.
+	// subvolume list never prints the top level. The top level is named by the label alone, as a ZFS pool's top dataset is named by the pool. Without a label, it's named by its path alone.
 	sets := []dataset{{fsType: "btrfs", name: strings.TrimSuffix(prefix, "/"), fsID: fsys.dev, paths: seenAt(fsys, "")}}
 	for _, m := range fsys.mounts {
 		if m.root == "/" {
@@ -418,7 +418,7 @@ func bsnapsFolders(fsys btrfsFS) map[string]bool {
 	}
 	out := map[string]bool{}
 	for _, f := range folders {
-		// Through the longest mount that contains it, so a bsnaps that's its own subvolume, mounted at /opt/bsnaps, is found there.
+		// The path is looked up through the longest mount that contains it. A bsnaps that's its own subvolume and is mounted at /opt/bsnaps is found there.
 		best := -1
 		for i, m := range fsys.mounts {
 			if underPath(f, m.point) && (best < 0 || len(m.point) > len(fsys.mounts[best].point)) {
@@ -434,7 +434,7 @@ func bsnapsFolders(fsys btrfsFS) map[string]bool {
 	return out
 }
 
-// Where a snapshot is seen, through the mount with the longest root that contains it, of those nothing hides it under. "" when there's none, as for a subvolume a mount hides at every path it has.
+// The path a snapshot is seen at, through the mount with the longest root that contains it, among the mounts that don't hide it. "" when there's none, as for a subvolume that a mount hides at every path it has.
 func btrfsPath(fsys btrfsFS, inside string) string {
 	full := "/" + inside
 	best, out := -1, ""
@@ -446,7 +446,7 @@ func btrfsPath(fsys btrfsFS, inside string) string {
 	return out
 }
 
-// Every path a subvolume can be reached at, one per mount that contains it, less those a later or deeper mount hides. A path target picks the subvolume this way, and -r follows the mounts by it.
+// This returns every path a subvolume can be reached at, one per mount that contains it, less those a later or deeper mount hides. The subvolume for a path target is found this way, and -r follows the mounts through these paths.
 func seenAt(fsys btrfsFS, inside string) []string {
 	full := "/" + inside
 	var out []string
@@ -458,7 +458,7 @@ func seenAt(fsys btrfsFS, inside string) []string {
 	return out
 }
 
-// Where m shows full, a path inside the file system, and whether that's what a lookup there finds rather than something mounted over it.
+// Returns where m shows full, and whether a lookup at that path finds full rather than something mounted over it. Here full is a path inside the file system.
 func seenThrough(fsys btrfsFS, m mount, full string) (string, bool) {
 	if !underPath(full, m.root) {
 		return "", false
@@ -468,7 +468,7 @@ func seenThrough(fsys btrfsFS, m mount, full string) (string, bool) {
 	return p, ok && top.dev == fsys.dev && path.Join(top.root, strings.TrimPrefix(p, strings.TrimSuffix(top.point, "/"))) == full
 }
 
-// The mount that shows what's at p, found the way a path lookup goes: from the root, into the first mount on the way down, and on into whatever is mounted on that one. So a mount at /srv/a/b is hidden by one made later at /srv/a, whose parent is the root too, and the longest mount point isn't always it.
+// This finds the mount that shows what's at p, the way a path lookup does. It starts at the root, goes into the first mount on the way down, and goes on into whatever is mounted on that one. So a mount at /srv/a/b is hidden by one that's made later at /srv/a, whose parent is the root too. The longest mount point isn't always the one that shows p.
 func topMount(mounts []mount, p string) (mount, bool) {
 	ids := map[string]bool{}
 	for _, m := range mounts {
@@ -480,7 +480,7 @@ func topMount(mounts []mount, p string) (mount, bool) {
 		next := -1
 		for i, m := range mounts {
 			onCur := cur < 0 && (!ids[m.parent] || m.parent == m.id) || cur >= 0 && m.parent == mounts[cur].id
-			// 2 on the same point and parent: the later one is on top.
+			// With 2 on the same point and parent, the later one is on top.
 			if onCur && !been[i] && underPath(p, m.point) && (next < 0 || len(m.point) <= len(mounts[next].point)) {
 				next = i
 			}

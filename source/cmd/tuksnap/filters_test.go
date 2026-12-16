@@ -55,7 +55,7 @@ func TestFilterValues(t *testing.T) {
 			if code != 2 || stdout != "" || !oneErrorLine.MatchString(stderr) || !strings.HasPrefix(stderr, "tuksnap: "+opt+" ") {
 				t.Errorf("list %s %q: exit %d, stdout %q, stderr %q, want one error line about %s", opt, v, code, stdout, stderr, opt)
 			}
-			// The same check with = and with the other command.
+			// Run the same check with = and with delete.
 			if code, _, stderr2 := runLine("delete", opt+"="+v); code != 2 || stderr2 != stderr {
 				t.Errorf("delete %s=%q: exit %d, stderr %q, want %q", opt, v, code, stderr2, stderr)
 			}
@@ -91,7 +91,7 @@ func TestAgeDuration(t *testing.T) {
 			t.Errorf("%s: %v, %v, want %v", v, got, err, want)
 		}
 	}
-	// The most of each unit that fits passes, and one more is refused.
+	// The largest count of each unit that fits passes, and one more is refused.
 	for unit, span := range ageUnitLen {
 		most := int64(maxAgeYears*ageYear) / int64(span)
 		if got, err := ageDuration(fmt.Sprintf("%d%s", most, unit)); err != nil || got <= 0 {
@@ -256,7 +256,7 @@ func TestFilterGrouping(t *testing.T) {
 		}
 	}
 
-	// Modes run on across brackets, and the implicit --all takes the ones in force where it goes.
+	// Modes stay in force across brackets, and the implicit --all takes the modes in force at its position.
 	p := parseArgs(strings.Fields("list -i --type zfs --older-than 1d --or --inc a [ --match path --inc b --exc-r c --and --all ] --type btrfs --or --not [ --larger-than 1GB ] -ni --exc d --explain"))
 	want := []filterStep{
 		{action: "add", name: "all", fsType: "zfs", implicit: true},
@@ -366,7 +366,7 @@ func TestExplain(t *testing.T) {
 		line []string
 		want string
 	}{
-		// The example in design.md, word for word.
+		// This is the example in design.md, word for word.
 		{[]string{"delete", "--inc", "*_zfs-auto-snap_*", "--older-than", "60d", "--or", "[", "--inc-regex", "@before-", "--larger-than", "10GB", "--exc", "*keep*", "]", "--explain"},
 			"add     --inc '*_zfs-auto-snap_*'\nkeep    --older-than 60d\nadd     [\n    add     --inc-regex '@before-'\n    keep    --larger-than 10GB\n    remove  --exc '*keep*'\n]\n\n"},
 		{[]string{"list", "--explain"}, "No filters.\n\n"},
@@ -434,7 +434,7 @@ func TestExplainRoundTrip(t *testing.T) {
 			}
 		}
 	}
-	// Returns whether the line started with an --inc rather than from everything.
+	// gen returns whether the line started with an --inc rather than from everything.
 	var gen func(depth int) bool
 	gen = func(depth int) bool {
 		started, fromAll := false, false
@@ -535,7 +535,7 @@ func TestExplainRoundTrip(t *testing.T) {
 	}
 }
 
-// Turns --explain text back into a line: drops each action, and puts back the --or or --and it needs, after the mode words.
+// readExplain turns --explain text back into a line. It drops each action and puts back the --or or --and it needs, after the mode words.
 func readExplain(out string) ([]string, error) {
 	lines, err := shellLines(out)
 	if err != nil {
@@ -583,7 +583,7 @@ func readExplain(out string) ([]string, error) {
 	return words, nil
 }
 
-// Single quotes, backslashes outside them, and blanks between words, which is all --explain writes. A newline outside quotes ends a line.
+// shellLines reads single quotes, backslashes outside them, and blanks between words, which is all --explain writes. A newline outside quotes ends a line.
 func shellLines(s string) ([][]string, error) {
 	var lines [][]string
 	var words []string
@@ -638,7 +638,7 @@ func clearImplicit(steps []filterStep) []filterStep {
 	return clearTyped(out)
 }
 
-// --explain prints the canonical names, so the spellings never match.
+// clearTyped clears each step's typed spelling, since --explain prints the canonical names and the spellings would never match.
 func clearTyped(steps []filterStep) []filterStep {
 	out := make([]filterStep, len(steps))
 	for k, st := range steps {

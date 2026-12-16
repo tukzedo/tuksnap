@@ -22,7 +22,7 @@ func vcsInfo(rfc3339 string) *debug.BuildInfo {
 // [dgk5t]
 func TestVersionLine(t *testing.T) {
 	pst := time.FixedZone("UTC-8", -8*3600)
-	// 36749bc's commit time, worked out by hand: 2026-12-13 16:45:17 in UTC-8.
+	// 36749bc's commit time: 2026-12-13 16:45:17 in UTC-8.
 	const stamp = "1797209117"
 	cases := []struct {
 		name, ver, stamp string
@@ -92,7 +92,7 @@ func TestBuiltVersion(t *testing.T) {
 	}
 }
 
-// Builds a copy of the module stamped the way a release is, so -X still sets buildEpoch and releaseBuild.
+// TestStampedBuild builds a copy of the module stamped the way a release is, so -X still sets buildEpoch and releaseBuild.
 // [dgk60]
 func TestStampedBuild(t *testing.T) {
 	goBin, err := exec.LookPath("go")

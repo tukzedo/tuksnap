@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// Blank line between parts and never 2 in a row, and a blank last line except after --version. See Output in design.md.
+// checkSpacing checks for a blank line between parts, never 2 in a row, and a blank last line except after --version. See Output in design.md.
 func checkSpacing(t *testing.T, name, out string, isVersion bool) {
 	t.Helper()
 	if strings.Contains(out, "\n\n\n") {
@@ -28,7 +28,7 @@ func checkSpacing(t *testing.T, name, out string, isVersion bool) {
 
 // [dgk5x]
 func TestRun(t *testing.T) {
-	const bad = "" // exit 2 with an error on stderr, since 2026121316111049
+	const bad = "" // this case exits 2 with an error on stderr, since 2026121316111049
 	about := aboutText()
 	ver := versionText() + "\n" + copyrightLine + "\n"
 	cases := []struct {

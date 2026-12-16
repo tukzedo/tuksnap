@@ -10,13 +10,13 @@ import (
 
 // [dgmj4] install and uninstall --dry-run print the cron block or its markers, never touch crontab, and without --dry-run still aren't built.
 func TestCronDryRun(t *testing.T) {
-	// Spelled out rather than built from the constants, so a change to the block shows up here.
+	// It's spelled out rather than built from the constants, so a change to the block shows up here.
 	const block = "# BEGIN tuksnap\n# Added by tuksnap install. tuksnap uninstall removes everything from BEGIN to END.\n0,15,30,45 * * * * /usr/local/sbin/tuksnap auto --quiet\n# END tuksnap\n"
 	const noRead = "A dry run doesn't read the crontab, since that needs root.\n\n"
 	wantInstall := "Would add these lines to root's crontab, unless they're there already:\n\n" + block + "\n" + noRead
 	wantUninstall := "Would remove these lines from root's crontab, with everything between them, if they're there:\n\n# BEGIN tuksnap\n# END tuksnap\n\n" + noRead
 
-	// Anything that could read or write a crontab logs here, and the log has to stay missing.
+	// Anything that could read or write a crontab logs to the touched file, but that file has to stay missing.
 	bin := t.TempDir()
 	touched := filepath.Join(bin, "touched")
 	for _, name := range []string{"crontab", "sudo", "su", "doas"} {

@@ -8,36 +8,36 @@
 #  shellcheck disable=2317  ## 'Can't reach.' (I.e. an 'exit' is used for debugging - and makes an unusable visual mess.)
 #  shellcheck enable=require-variable-braces  ## Every expansion braced: "${var}", not "$var".
 
-##	- Purpose: Local CI/CD pipeline for tuksnap. Project settings live in config.bash.
-##	- Steps (fail-fast, any error aborts before the next step):
+##	- Purpose: Local CI/CD pipeline for tuksnap. Project settings are in config.bash.
+##	- Steps run in order, and any error aborts before the next step:
 ##	   lint, build, tests, dogfood
 ##	- Syntax:
 ##	  cicd/cicd.bash [options]
 ##	  Options:
-##	   -q, --quiet         quiet + unattended (no prompt)
-##	   -y, --yes           unattended (no prompt) but not quiet
-##	   -m, --message MSG   commit message for the publish stage (there's none yet, so it's unused)
+##	   -q, --quiet         quiet and unattended, with no prompt
+##	   -y, --yes           unattended, with no prompt, but not quiet
+##	   -m, --message MSG   commit message for the publish stage, which doesn't exist yet, so it's unused
 ##	       --msg MSG       alias for --message
 ##	   --no-lint           skip lint
 ##	   --no-build          skip the build
 ##	   --no-test           skip the tests
 ##	   --no-dogfood        skip the dogfood step, which puts the build in ~/.local/bin/tuksnap_versions/
 ##	                       and links ~/.local/bin/dogfood_tuksnap to it
-##	   --quick            what fits in about 10 minutes; nothing here is slow yet, so the same as no flags
-##	   --long              everything; nothing here takes hours yet, so the same as no flags
+##	   --quick             what fits in about 10 minutes. Nothing here is slow yet, so it's the same as no flags
+##	   --long              everything. Nothing here takes hours yet, so it's the same as no flags
 ##	       --slow          alias for --long
-##	   --leakcheck         run every leak check (there are none yet; see the backlog)
+##	   --leakcheck         run every leak check. There are none yet, and the backlog has an item for them
 ##	   --no-leakcheck      skip the leak checks
-##	   --no-container      run on this box (there's no container yet, so every run does)
-##	   --no-remote         skip other hosts and VMs (none yet)
-##	   --no-sync           skip the remote sync (there's none yet)
+##	   --no-container      run on this box. There's no container yet, so every run does
+##	   --no-remote         skip other hosts and VMs. There are none yet
+##	   --no-sync           skip the remote sync. There's none yet
 ##	   --backlog-run-quick [AREA...]
 ##	                       what a backlog worker runs before it commits, every area or only those named:
 ##	                         lint    every lint and format check, and the test IDs
 ##	                         build   the native build
 ##	                         unit    the Go tests, with -race
 ##	   --gate [AREA...]    alias for --backlog-run-quick
-##	   --backlog-run-full  what a backlog round runs once at its end: every check of a plain run
+##	   --backlog-run-full  what a backlog round runs once at its end, which is every check of a plain run
 ##	   --merge-gate        the same checks, before a merge to main
 ##	       --ci            alias for --merge-gate
 ##	                       None of those three dogfoods, publishes, commits, pushes, installs, syncs,
@@ -46,7 +46,7 @@
 ##	   --list              print the steps and test IDs the other options would run, and run nothing
 ##	   -h, --help          show this help
 ##	- There's no publish stage yet, so no run prompts for a commit message.
-##	- CICD_MEM_CAP caps the run's memory, with no swap: a size such as 24g, or none.
+##	- CICD_MEM_CAP caps the run's memory, with no swap. It takes a size such as 24g, or none.
 ##	  The default is a third of RAM, from 4g to 32g.
 
 ##	History: At bottom of script.
@@ -64,14 +64,14 @@ set -Eeuo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="$(cd "${here}/.." && pwd)"
-export PATH="${HOME}/.local/bin:${PATH}"   ## user-prefix npm tools (markdownlint) win
+export PATH="${HOME}/.local/bin:${PATH}"   ## tools installed by npm under the user prefix, such as markdownlint, come first
 source "${here}/config.bash"
 ## Go takes only a .git folder for a repo, so from a hook's worktree it stamps the wrong one.
 export GOFLAGS="${GOFLAGS:+${GOFLAGS} }-buildvcs=false"
 source "${here}/utility/include/gfs-rotate.bash"
 source "${here}/utility/include/go-test-lines.bash"
 source "${here}/utility/include/safe-rm.bash"
-## A memory cap with no swap, checked before anything starts. The whole run goes again under a user scope at the cap, once, first in line for the OOM killer. A step killed at the cap exits 137.
+## The memory cap has no swap, and is checked before anything starts. The whole run starts again once under a user scope at the cap. That scope is first in line for the OOM killer. A step killed at the cap exits 137.
 source "${here}/utility/include/mem-cap.bash"
 fMemCap || exit 2
 fMemScope "${here}/${BASH_SOURCE[0]##*/}" "$@"
@@ -97,7 +97,7 @@ fStepTime(){
 }
 fStepOf(){ local i; for i in "${!stepList[@]}"; do [[ "${stepList[i]}" != "$1" ]] || { printf 'Step %s of %s' "$((i + 1))" "${stepTotal}"; return 0; }; done ;}
 fStep(){ stepName="${stepTitle[$1]:-$1}"; stepWhere="$(fStepOf "$1")"; fSection "$(fStepTime): ${stepWhere}; Starting ${stepName}" ;}
-## PASS, or FAIL from the exit trap for a step a failure left open.
+## A step ends as PASS, or as FAIL from the exit trap when the step was left open by a failure.
 fStepEnd(){ [[ -n "${stepName}" ]] || return 0; fEcho "$(fStepTime): ${stepWhere}; ${1:-PASS} ${stepName}"; stepName="" ;}
 fDie(){ { fEcho_Force "FAILED: $*"; } >&2; exit 1; }
 fUsage(){ fEcho_Clean "$*" >&2; exit 2; }
@@ -115,7 +115,7 @@ while (($#)); do case "$1" in
 	--leakcheck|--no-leakcheck)
 		[[ -z "${leakOpt}" || "${leakOpt}" == "$1" ]] || fUsage "--leakcheck and --no-leakcheck are opposites; give one."
 		leakOpt="$1"; shift ;;
-	## Nothing runs in a container, on another box, or syncs yet, so all 3 are already true.
+	## Nothing runs in a container or on another box, and nothing syncs yet, so what these 3 options ask for is already the case.
 	--no-container|--no-remote|--no-sync) shift ;;
 	--message=*|--msg=*|-m=*) cliMessage="${1#*=}"; stageOpts+=("${1%%=*}"); shift ;;
 	-m|--message|--msg)       cliMessage="${2-}"; stageOpts+=("$1"); shift; (($#)) && shift ;;
@@ -150,12 +150,12 @@ done
 if ((keepTemp && listOnly)); then fUsage "--list runs nothing, so --keep-temp has nothing to keep; give one."; fi
 [[ -z "${aliasNote}" ]] || { fEcho_Clean; fEcho_Clean "${aliasNote}"; }
 
-## One folder for the run's temp files, ${HOST_TEMP}/<app>/<start time>_<NNN>. TMPDIR, TEMP and TMP point into it. Its run.pid marks it as a run's, and is checked again before removal.
+## A run's temp files go in one folder, ${HOST_TEMP}/<app>/<start time>_<NNN>. TMPDIR, TEMP, and TMP point into it. Its run.pid marks it as a run's, and is checked again before removal.
 runTmp=""; runName=""; runRe='^[0-9]{8}-[0-9]{6}_[0-9]{3}$'
 tidyGone=(); declare -i tidyFreed=0
-## Apparent size: what ZFS reports on disk is compressed, and lags fresh writes.
+## Apparent size, since what ZFS reports on disk is compressed and lags fresh writes.
 fDirBytes(){ local out=""; out="$(du -sbx -- "$1" 2>/dev/null)" || out=0; echo "${out%%[[:space:]]*}" ;}
-## The project's own run folders over 2 days old, whose run is gone.
+## Removes the project's own run folders over 2 days old whose run is gone.
 fSweepRuns(){
 	local d pid size
 	local -i nStale=0
@@ -184,12 +184,12 @@ fRunTmpDone(){
 }
 fTmpDone(){ ((keepTemp)) || rm -f -- "$@" ;}
 if ((! listOnly)); then
-	## Once, so every path under it is spelled the same: macOS's temp folder sits behind a link.
+	## Resolved once, so every path under it is spelled the same, since macOS's temp folder is behind a link.
 	HOST_TEMP="$(realpath -e -- "${HOST_TEMP:-${TMPDIR:-/tmp}}")" || fDie "no temp folder at ${HOST_TEMP:-${TMPDIR:-/tmp}}"
 	export HOST_TEMP
 	runRoot="${HOST_TEMP}/${APP_NAME}"
 	mkdir -p -- "${runRoot}" || fDie "can't make ${runRoot}"
-	## A plain mkdir, so a name another run took fails and the counter goes on.
+	## A plain mkdir, so a name already taken by another run fails and the counter goes on.
 	for ((runSeq = 1; runSeq < 1000; runSeq++)); do
 		printf -v runTmp '%s/%s_%03d' "${runRoot}" "${stamp}" "${runSeq}"
 		mkdir -- "${runTmp}" 2>/dev/null && break
@@ -237,7 +237,7 @@ fStageLint(){
 		fEcho "WARNING: staticcheck skipped (not installed: go install honnef.co/go/tools/cmd/staticcheck@v0.7.0)"
 	fi
 	fGlobFiles mdFiles "${MD_LINT_GLOBS[@]}"
-	((${#mdFiles[@]})) || fDie "no markdown files matched MD_LINT_GLOBS"
+	((${#mdFiles[@]})) || fDie "MD_LINT_GLOBS didn't match any markdown files"
 	if command -v markdownlint >/dev/null 2>&1; then
 		markdownlint "${mdFiles[@]}"
 		fEcho_Clean "markdownlint: clean (${#mdFiles[@]} file(s))"
@@ -259,7 +259,7 @@ fStageLint(){
 	"${here}/utility/test-id.bash" --check -q || fDie "test IDs (see above)"
 	fEcho_Clean "test IDs: every test has its own"
 }
-## Seconds of the commit, not the clock, so the same source builds to the same bytes.
+## The build time is the commit time rather than the clock, so the same source builds to the same bytes.
 fGoBuildEpoch(){ git log -1 --format=%ct 2>/dev/null || echo 0 ;}
 fNativeBuild(){
 	local out="${root}/${GO_MODULE_DIR}/${EXE_NAME}" line=""
@@ -273,7 +273,7 @@ fUnitTests(){
 	local log="" rc=0 race=(-race)
 	## -race needs cgo and a C compiler.
 	if [[ "$(go env CGO_ENABLED 2>/dev/null)" != 1 ]] || ! command -v "$(go env CC 2>/dev/null || echo gcc)" >/dev/null 2>&1; then
-		race=(); fEcho "WARNING: go test without -race (it needs cgo and a C compiler)"
+		race=(); fEcho "WARNING: go test runs without -race, since -race needs cgo and a C compiler"
 	fi
 	log="$(mktemp "${runTmp}/gotest.XXXXXX")"
 	## -count=1, since a cached pass proves nothing. -race is one of the hard steps.
@@ -286,7 +286,7 @@ fUnitTests(){
 	fi
 	fTmpDone "${log:?}"
 }
-## The newest copy in versions folder $2, by name, since the stamp sorts. Empty when there's none.
+## Sets $1 to the newest copy in the versions folder given as $2. Each file name ends in a sortable timestamp, so the last name in sort order is the newest. $1 is empty when there's no copy.
 fDogfoodNewest(){ local -n newest_dfN="$1"; local hadNullglob=0 copies=()
 	shopt -q nullglob && hadNullglob=1; shopt -s nullglob
 	copies=("$2/${EXE_NAME}"_*.bin)
@@ -299,7 +299,7 @@ fDogfood(){
 	[[ -x "${src}" ]] || fDie "no build to dogfood at ${GO_MODULE_DIR}/${EXE_NAME}"
 	for base in "${DOGFOOD_DIRS[@]}"; do
 		vdir="${base}/${EXE_NAME}_versions"; link="${base}/${DOGFOOD_LINK}"
-		[[ ! -e "${link}" || -L "${link}" ]] || fDie "${link} is there and isn't a link, so it's left alone"
+		[[ ! -e "${link}" || -L "${link}" ]] || fDie "${link} exists but isn't a link, so it's left alone"
 		mkdir -p -- "${vdir}" || fDie "can't make ${vdir}"
 		fDogfoodNewest newest "${vdir}"
 		if [[ -n "${newest}" ]] && cmp -s -- "${src}" "${newest}"; then
@@ -346,7 +346,7 @@ fListStep(){
 }
 
 #•••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••
-## --backlog-run-quick: no prompt, log, dogfood or publish.
+## --backlog-run-quick has no prompt, log, dogfood, or publish.
 if ((gate)); then
 	gateOff=()
 	for a in "${gateAreasAll[@]}"; do
@@ -373,7 +373,7 @@ fi
 ((! doLint))  || stepList+=(lint)
 ((! doBuild)) || stepList+=(build)
 ((! doTest))  || stepList+=(unit)
-## Only after this run's build, so an old one is never passed off as new.
+## Dogfood runs only after this run's build, so an old one is never passed off as new.
 dogfoodOff=""
 if [[ -n "${handsOff}" ]]; then dogfoodOff="(${handsOff} never dogfoods)"
 elif ((! doDogfood)); then dogfoodOff="(skipped --no-dogfood)"

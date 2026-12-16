@@ -5,7 +5,7 @@
 
 ##	Purpose:
 ##		- Project settings for tuksnap's pipeline. cicd.bash stays generic.
-##		- All paths are relative to the repo root; the engine cds there first.
+##		- All paths are relative to the repo root, and cicd.bash cds there first.
 ##	History: At bottom of script.
 
 ##	Copyright © 2026 t00mietum (CryptogID: ปʬϝღถɔ4რఠΔթะ9ƾǝu)
@@ -16,7 +16,7 @@
 
 ## Only allow running 'sourced'.
 declare -i isSourced_t4sn9=0; [[ "${BASH_SOURCE[0]}" == "${0}" ]] || isSourced_t4sn9=1
-((isSourced_t4sn9)) || { echo -e "\nError in $(basename "${BASH_SOURCE[0]}"): This script is meant to be 'sourced' from within another script.\n"; exit 1; }
+((isSourced_t4sn9)) || { echo -e "\nError in $(basename "${BASH_SOURCE[0]}"): This script is meant to be 'sourced' from another script.\n"; exit 1; }
 
 
 APP_NAME="tuksnap"
@@ -26,11 +26,11 @@ EXE_NAME="tuksnap"
 GO_MODULE_DIR="source"
 GO_MAIN_PKG="./cmd/tuksnap"
 
-## Same flags at every build site, so a build can be rebuilt to the same checksum. -trimpath and -buildvcs=false keep the box and the repo state out, -buildid= drops the last stamp that varies, and -s -w make it smaller. CGO_ENABLED=0 and GOAMD64=v1 go with them.
+## Same flags at every build site, so a build can be rebuilt to the same checksum. They leave the box and the repo state out of the binary, drop the build ID, which varies, and strip symbols.
 GO_BUILD_FLAGS=(-trimpath -buildvcs=false)
 GO_LDFLAGS_COMMON="-s -w -buildid="
 
-## Recorded, compared, and warned about. Never installed or enforced.
+## These are compared and warned about. Nothing installs or enforces them.
 GO_TOOL_VERSIONS=(
 	"staticcheck=v0.7.0"
 	"golangci-lint=v2.12.2"
@@ -41,12 +41,12 @@ TOOL_VERSIONS=(
 	"markdownlint=0.49.1"
 )
 
-## Half the cores, rounded down, or a quarter on a busy box (1-minute load over half the cores). HEAVY_JOBS is a quarter either way, for go test -race. Never under 1. fCpuJobs VAR CORES LOAD HEAVY sets VAR, with LOAD as the load average prints it.
+## BUILD_JOBS is half the cores, rounded down, or a quarter when the 1-minute load average is above half the cores. HEAVY_JOBS is always a quarter, for go test -race. Neither is under 1. fCpuJobs VAR CORES LOAD HEAVY sets VAR, with LOAD in the form printed by /proc/loadavg.
 fCpuJobs(){
 	local -n jobs_cpuJ="$1"
 	local -i cores=1 load100=0
 	local load="${3:-0}" frac=""
-	## Checked first, since arithmetic would run what a bad one holds.
+	## Checked first, since arithmetic would run what a bad value contains.
 	[[ "$2" =~ ^[1-9][0-9]{0,5}$ ]] && cores="$2"
 	frac="${load#*.}"; [[ "${load}" == *.* ]] || frac=""; frac="${frac}00"
 	if [[ "${load%%.*}" =~ ^[0-9]+$ && "${frac:0:2}" =~ ^[0-9]+$ ]]; then load100=$(( 10#${load%%.*} * 100 + 10#${frac:0:2} )); fi
@@ -96,10 +96,10 @@ MD_LINT_GLOBS=(
 ## Each run's output, GFS-rotated, for lint-report.bash.
 LINT_LOG_DIR="cicd/artifacts/lint"
 
-## Dogfood: the build goes into <dir>/tuksnap_versions/, GFS-rotated, with <dir>/dogfood_tuksnap linked to the newest. Not named tuksnap, since that's for the first release, in the system path. TUKSNAP_CICD_DOGFOOD_DIR moves it, for a test.
+## Dogfood: The build goes into <dir>/tuksnap_versions/, where the step GFS-rotates its copies, and <dir>/dogfood_tuksnap links to the newest. The link isn't named tuksnap, since that name is for the first release, in the system path. TUKSNAP_CICD_DOGFOOD_DIR sets the folder, for a test.
 DOGFOOD_DIRS=("${TUKSNAP_CICD_DOGFOOD_DIR:-${HOME}/.local/bin}")
 DOGFOOD_LINK="dogfood_tuksnap"
-## 10 at most: 5 recent, 2 daily, 1 weekly, 1 monthly, and the first.
+## At most 10 copies: 5 recent, 2 daily, 1 weekly, 1 monthly, and the first.
 DOGFOOD_KEEP=(GFS_KEEP_FREQUENT=5 GFS_KEEP_HOURLY=0 GFS_KEEP_DAILY=2 GFS_KEEP_WEEKLY=1 GFS_KEEP_MONTHLY=1 GFS_KEEP_YEARLY=0)
 
 

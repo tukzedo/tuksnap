@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 ##	- Purpose: Lint gate. gofmt is clean, go vet and golangci-lint pass, and every shell file parses and passes shellcheck.
-##	- Usage: cicd/lint.bash [--check]    (--check is the same thing, for the hooks)
+##	- Usage: cicd/lint.bash [--check]. --check is the same as running it without the flag, for the hooks.
 ##	History: At bottom of script.
 ##
 ##	Copyright © 2026 t00mietum (CryptogID: ปʬϝღถɔ4რఠΔթะ9ƾǝu)
@@ -28,10 +28,10 @@ if [[ -n ${bad} ]]; then printf 'lint: gofmt wants changes in:\n%s\n' "${bad}" >
 
 (cd -- source && GOMAXPROCS="${BUILD_JOBS}" go vet -p "${BUILD_JOBS}" ./...) || { printf 'lint: go vet\n' >&2; fail=1; }
 
-# Its errcheck is the only thing here that catches a dropped write error. Missing fails, like shellcheck, so a gate never passes without it.
+# golangci-lint's errcheck is the only check here that catches a dropped write error. The lint run fails when golangci-lint is missing, as it does for a missing shellcheck, so the gate never passes without it.
 golangci="$(fGoToolPath golangci-lint)"
 if [[ -n ${golangci} ]]; then
-	# A v1 first on PATH only fails on a flag v2 has, so name the cause here.
+	# A v1 first on PATH fails only on a flag that v2 has, which hides the cause, so the version is checked here.
 	want="$(fGoToolWant golangci-lint || true)"; want="${want#v}"
 	have="$("${golangci}" --version 2>/dev/null | sed -n 's/.* version v\{0,1\}\([0-9][0-9.]*\).*/\1/p;q' || true)"
 	if [[ -n ${want} && ${have%%.*} != "${want%%.*}" ]]; then
@@ -45,7 +45,7 @@ else
 	fail=1
 fi
 
-# Tracked and new files both, so a script nobody added yet still gets checked.
+# Tracked and new files both, so a script that hasn't been added yet is still checked.
 mapfile -t files < <(git ls-files --cached --others --exclude-standard | while IFS= read -r f; do
 	[[ -f $f && ! -L $f ]] || continue
 	case "$f" in
@@ -53,8 +53,8 @@ mapfile -t files < <(git ls-files --cached --others --exclude-standard | while I
 	esac
 done | LC_ALL=C sort -u)
 
-# A gate handed nothing passes. Don't let it.
-((${#files[@]} >= 1)) || { printf 'lint: found no shell files, expected at least one\n' >&2; exit 2; }
+# A gate that isn't handed any files passes, so refuse to run with none.
+((${#files[@]} >= 1)) || { printf "lint: didn't find any shell files, expected at least one\n" >&2; exit 2; }
 
 if type -P shellcheck >/dev/null; then
 	for f in "${files[@]}"; do bash -n -- "$f" || { printf 'lint: %s: bash syntax\n' "$f" >&2; fail=1; }; done

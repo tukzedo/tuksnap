@@ -12,7 +12,7 @@ Commands:
   rollback            Keeps the current state, then rolls a dataset back to an older snapshot.
   install, uninstall  Adds or removes the cron entry.
 
-A TARGET names what to work on, such as a ZFS dataset, a Btrfs subvolume as LABEL/PATH or as PATH alone where only one file system has it, a Btrfs top level as LABEL, or a path that starts with /. It's read as typed, never as a pattern. create needs at least one, or name filters in their place, but not both. list and delete take any number. rollback takes one, which names the snapshot to go back to. auto, prune, install, and uninstall don't take any.
+A TARGET names what to work on. It can be a ZFS dataset or a path that starts with /. A Btrfs subvolume is LABEL/PATH, or PATH alone where only one file system has it, and a Btrfs top level is LABEL. A target is read as typed rather than as a pattern. create needs at least one, or name filters in their place, but not both. list and delete take any number. rollback takes one, which names the snapshot to go back to. auto, prune, install, and uninstall don't take any.
 
 Options for every command:
   -n, --dry-run       Prints the zfs and btrfs commands it would run, or the crontab lines, and doesn't change anything.
@@ -38,17 +38,17 @@ Filters for list and delete, read left to right. Each one works on the list so f
   --newer-than AGE               Keeps only the snapshots newer than AGE.
   --larger-than SIZE             Keeps only the snapshots larger than SIZE, such as 500MB or 2GiB.
   --smaller-than SIZE            Keeps only the snapshots smaller than SIZE.
-  [ and ]                        Go around filters, as parentheses do in math. What's inside starts empty, and the bracket keeps only what it picks.
+  [ and ]                        Group filters, as parentheses do in math. What's inside starts empty, and the bracket keeps only what it picks.
   --begin-gr[ou]p                Means the same as [, and works in any shell.
   --end-gr[ou]p                  Means the same as ], and works in any shell.
-  -o, --or                       Makes the age, size, or bracket after it add what it matches.
+  -o, --or                       Makes the age, size, or bracket that follows add what it matches.
   -a, --and                      Makes the --inc or --all after it keep only what matches.
   --not                          Flips the age, size, or bracket after it. It goes after --or.
   -i, --ignore-case              Makes the patterns after it ignore case.
   -ni, --no-ignore-case          Turns that off again.
   --match name|path              Matches the patterns after it against names or paths. A wildcard pattern that starts with / matches paths anyway. A path pattern leaves out a snapshot without a path, such as one of an unmounted dataset.
   --type zfs|btrfs|all           Picks only from one kind of file system, from here on.
-  --explain                      Prints each filter on its own line, after what it does, and doesn't do anything else. prune --explain prints the config's prune rules.
+  --explain                      Prints each filter on its own line, with its action word in front, and does nothing else. prune --explain prints the config's prune rules.
 
 When the first filter isn't an --inc, or a bracket that starts with one, the list starts with every snapshot. A later --inc then needs --or or --and in front. Without a target, create and delete have to start with an --inc, an --all, or a bracket that starts with one, so they never start from everything by mistake.
 
@@ -66,7 +66,7 @@ Options for create:
   --desc[ription] TEXT  Puts TEXT in the name where the label goes. It can't start with tuksnap_.
 
 Options for rollback:
-  --force             Rolls back even when a program has a file open there.
+  --force             Rolls back even when a program has a file open on the dataset or subvolume.
   --no-save-current   Doesn't keep the current state first, for this run.
 
 `

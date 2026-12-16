@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-// The name testNow gives in testZone.
+// testSnapName is the name testNow gets in testZone.
 const testSnapName = "0s7z760_20261105-120000_utcm0800"
 
 // [dgmkd] Snapshot names come out as design.md's examples, across a DST change and any offset.
@@ -30,7 +30,7 @@ func TestSnapshotName(t *testing.T) {
 		if m == nil {
 			t.Fatalf("%s doesn't parse", ex)
 		}
-		// Atoi, since Sscan reads 08 as octal.
+		// Use Atoi, since Sscan reads 08 as octal.
 		h, _ := strconv.Atoi(m[3])
 		mi, _ := strconv.Atoi(m[4])
 		off := h*3600 + mi*60
@@ -42,7 +42,7 @@ func TestSnapshotName(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		// Seen from UTC, so only the zone given to snapshotName sets the date and offset.
+		// The time is passed in UTC, so only the zone given to snapshotName sets the date and offset.
 		if got, err := snapshotName(at.UTC(), loc, m[5]); err != nil || got != ex {
 			t.Errorf("got %q, %v, want %q", got, err, ex)
 		}
@@ -124,7 +124,7 @@ func TestCreateDryRun(t *testing.T) {
 		t.Errorf("refused %q", got)
 	}
 
-	tail := `. Only ZFS datasets work so far, by name or by where they're mounted, since Btrfs and other paths aren't built yet.` + "\n\n"
+	tail := `. Only ZFS datasets work so far, by name or by where they're mounted. Btrfs and path targets aren't supported yet.` + "\n\n"
 	for line, want := range map[string]string{
 		"create -n nope":                        `no ZFS dataset is named "nope"` + tail,
 		"create -n tank nope":                   `no ZFS dataset is named "nope"` + tail,
@@ -133,8 +133,8 @@ func TestCreateDryRun(t *testing.T) {
 		"create -n legacy":                      `no ZFS dataset is named "legacy"` + tail,
 		"create -n --type btrfs tank":           `"tank" comes after --type btrfs` + tail,
 		"create -n tank --type btrfs tank/home": `"tank/home" comes after --type btrfs` + tail,
-		"create -n tank@a":                      `"tank@a" is a snapshot, and create takes the dataset to snapshot.` + "\n\n",
-		"create -n /tank/.zfs/snapshot/a":       `"/tank/.zfs/snapshot/a" is a snapshot, and create takes the dataset to snapshot.` + "\n\n",
+		"create -n tank@a":                      `"tank@a" is a snapshot, but create takes the dataset to snapshot.` + "\n\n",
+		"create -n /tank/.zfs/snapshot/a":       `"/tank/.zfs/snapshot/a" is a snapshot, but create takes the dataset to snapshot.` + "\n\n",
 	} {
 		code, stdout, stderr := s.run(strings.Fields(line)...)
 		if code != 2 || stdout != "" || stderr != "tuksnap: "+want {
@@ -144,7 +144,7 @@ func TestCreateDryRun(t *testing.T) {
 
 	// A path that 2 mounted datasets share is an error, as on list.
 	s.set(zfsListCmd.String(), "a\tfilesystem\t1\t1\t-\t-\tyes\t/m\nb\tfilesystem\t1\t1\t-\t-\tyes\t/m\nc\tfilesystem\t1\t1\t-\t-\tno\t/m\n")
-	if code, _, stderr := s.run("create", "-n", "/m"); code != 2 || stderr != "tuksnap: \"/m\" picks more than one: a and b.\n\n" {
+	if code, _, stderr := s.run("create", "-n", "/m"); code != 2 || stderr != "tuksnap: \"/m\" picks more than one name: a and b.\n\n" {
 		t.Errorf("shared path: exit %d, stderr %q", code, stderr)
 	}
 
@@ -213,12 +213,12 @@ func TestCreateNameLimits(t *testing.T) {
 		t.Errorf("255 exactly: exit %d, stdout %q, stderr %q", code, stdout, stderr)
 	}
 	tooLong := func(name string) string {
-		return fmt.Sprintf("tuksnap: %s would be %d characters, and ZFS takes at most 255.\n\n", name, len(name))
+		return fmt.Sprintf("tuksnap: %s would be %d characters, but ZFS takes at most 255.\n\n", name, len(name))
 	}
 	if code, _, stderr := s.run("create", "-n", fits, "--desc", short+"d"); code != 2 || stderr != tooLong(fits+"@"+testSnapName+"_"+short+"d") {
 		t.Errorf("256: exit %d, stderr %q", code, stderr)
 	}
-	// The child is 2 longer, so only -r takes it over.
+	// The child's name is 2 characters longer, so only -r pushes the name over the limit.
 	if code, _, stderr := s.run("create", "-n", fits, "--desc", short[1:]); code != 0 || stderr != "" {
 		t.Errorf("child left out: exit %d, stderr %q", code, stderr)
 	}

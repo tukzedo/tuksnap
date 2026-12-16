@@ -35,13 +35,13 @@ type dataset struct {
 	paths      []string // everywhere it can be seen through the mounts
 }
 
-// No snapshot names a Btrfs top level as its source, since Btrfs doesn't list its uuid, and without a label its name is "".
+// A snapshot never names a Btrfs top level as its source. Btrfs doesn't list the top level's uuid, and without a label the top level's name is "".
 func (d dataset) topLevel() bool { return d.fsType == "btrfs" && d.bare == "" }
 
 // One call for every snapshot, since a pool can have thousands. See Constraints and assumptions in design.md.
 var zfsListCmd = command{"zfs", []string{"list", "-H", "-p", "-t", "filesystem,volume,snapshot", "-o", "name,type,creation,used,userrefs,clones,mounted,mountpoint"}}
 
-// zfs not being installed is no error, since a box may have only Btrfs. Without mounts, a legacy path is unknown, and the rest are where zfs says.
+// zfs not being installed isn't an error, since a box may have only Btrfs. Without mounts, a legacy path is unknown, and the rest are where zfs says.
 func listZFS(sys *system, mounts []mount) ([]dataset, []snapshot, error) {
 	out, err := sys.output(zfsListCmd)
 	if errors.Is(err, errNotInstalled) {
@@ -60,7 +60,7 @@ func listZFS(sys *system, mounts []mount) ([]dataset, []snapshot, error) {
 	return sets, snaps, nil
 }
 
-// Under one of the dataset's own paths, so a snapshot is where it's seen, and nowhere when a mount hides the dataset or it isn't mounted. Where zfs says it is, when that's one of them.
+// This sets each snapshot's path under one of the paths where its dataset can be seen. It sets none when a mount hides the dataset or the dataset isn't mounted. The mount point zfs reports is used when it's one of those paths.
 func snapshotPaths(sets []dataset, snaps []snapshot) {
 	at := map[string]string{}
 	for _, d := range sets {
@@ -104,7 +104,7 @@ func zfsPaths(sets []dataset, mounts []mount) {
 	}
 }
 
-// A legacy mount point is set in fstab rather than in ZFS, so it comes from mountinfo. The first mount of the whole dataset wins. zfs can call one mounted that mountinfo doesn't show, and then where is unknown.
+// A legacy mount point is set in fstab rather than in ZFS, so it comes from mountinfo. The first mount of the whole dataset wins. zfs can report a dataset as mounted when mountinfo doesn't show it, and then its path is unknown.
 func legacyMounts(sets []dataset, mounts []mount) {
 	for i := range sets {
 		d := &sets[i]
@@ -129,7 +129,7 @@ func parseZFSList(out string, loc *time.Location) ([]dataset, []snapshot, error)
 		if line == "" {
 			continue
 		}
-		// A mount point can have a tab, and it's last.
+		// A mount point can have a tab, so its field is the last one.
 		f := strings.SplitN(line, "\t", 8)
 		if len(f) != 8 {
 			return nil, nil, fmt.Errorf("a line from zfs list has %d fields, not 8: %q", len(f), line)

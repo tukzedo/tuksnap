@@ -3,7 +3,7 @@
 
 ##	Purpose:
 ##		- One-line installer for tuksnap. Finds the newest stable or dev release on GitHub, checks the binary for this OS and CPU against the release's sums file, and puts it in /usr/local/sbin.
-##		- Says what it'll do and asks first, unless given --yes. When the same bytes are already in place it changes nothing, so it's safe to run again.
+##		- Says what it'll do and asks first, unless given --yes. When the same bytes are already in place it doesn't change anything, so it's safe to run again.
 ##		- Runs on Bash 3.2 and up, so no namerefs, mapfile, or associative arrays. Needs curl or wget, and one of sha256sum, shasum, or openssl.
 ##	Syntax:
 ##		bash <(curl -fsSL https://raw.githubusercontent.com/tukzedo/tuksnap/main/install.bash) [--help]
@@ -22,7 +22,7 @@ ghRepo="tukzedo/tuksnap"
 appName="tuksnap"
 exeName="tuksnap"
 
-##	System only. Root's cron runs it, and root shouldn't run a binary an ordinary account can overwrite.
+##	System only. Root's cron runs it, and root shouldn't run a binary that can be overwritten by an ordinary account.
 systemBinDir="/usr/local/sbin"
 
 ##	{exe} {version} {os} {arch} are filled in. {os} is linux, macos, freebsd, or illumos, and {arch} is x86_64 or arm64.
@@ -35,7 +35,7 @@ rawBase="https://raw.githubusercontent.com/${ghRepo}/main"
 buildUrl="https://github.com/${ghRepo}#diy"
 
 
-##	fFail "message" ["hint" ...] - one error line, then any hints, then exit. A blank line first, unless nothing but the opening one has been printed.
+##	fFail "message" ["hint" ...] - one error line, then any hints, then exit. A blank line first, unless fMain's opening blank line is the only output so far.
 outputStarted=0
 function fFail() {
 	local first="${1}"; shift
@@ -52,8 +52,8 @@ ${appName} installer ${installerVersion}
 
 Downloads the newest ${appName} release from GitHub, checks its sha256, and
 installs it to ${systemBinDir}, using sudo when not run as root. It prints
-what it's about to do and asks first, and it does nothing at all when the
-installed copy is already current.
+what it's about to do and asks first, and it doesn't change anything when
+the installed copy is already current.
 
 Usage:
   bash <(curl -fsSL ${rawBase}/install.bash) [options]
@@ -137,20 +137,20 @@ function fGetShown() {
 	fi
 }
 
-##	The release signing key, as one allowed_signers line. Empty until there's a key, and then the sums file is only trusted with a good signature by it.
+##	The release signing key, as one allowed_signers line. Empty until there's a key. Once it's set, the sums file is trusted only with a good signature from it.
 releaseSignPubkey=""
 releaseSignIdentity="releases@tuksnap"
 releaseSignNamespace="tuksnap-release"
 
-##	The sums vouch for everything else, so this one signature covers the release.
+##	The sums file has the checksum of every other asset, so a signature on it is enough.
 function fVerifySignature() {
 	local dir="${1}" sums="${2}" tag="${3}"
 	if [[ -z "${releaseSignPubkey}" ]]; then
-		echo "Note: this release isn't signed; the download is checked against its checksums only."
+		echo "Note: This release isn't signed; the download is checked against its checksums only."
 		return 0
 	fi
 	command -v ssh-keygen >/dev/null 2>&1 \
-		|| fFail "ssh-keygen not found, and this release is signed" \
+		|| fFail "ssh-keygen not found, but this release is signed" \
 			"Install OpenSSH (openssh-client) and re-run."
 	fGet "${dlBase}/${tag}/${sums}.sig" "${dir}/${sums}.sig" \
 		|| fFail "release ${tag} doesn't have a signature (${sums}.sig)" \
@@ -187,7 +187,7 @@ function fReleaseRows() {
 	}'
 }
 
-##	fFieldCmp <a> <b> - sets cmpOut to -1, 0 or 1 for one dotted field. Numbers sort below words, and beta10 is above beta3. A global, since a $( ) per field forks for every release compared.
+##	fFieldCmp <a> <b> - sets cmpOut to -1, 0, or 1 for one dotted field. Numbers sort below words, and beta10 is above beta3. cmpOut is a global, since a $( ) per field would fork once per field of each release that's compared.
 cmpOut=""
 function fFieldCmp() {
 	local a="${1}" b="${2}" num='^[0-9]+$' word='^([^0-9]*)([0-9]+)$'
@@ -207,7 +207,7 @@ function fFieldCmp() {
 	if [[ ${a} < ${b} ]]; then cmpOut=-1; elif [[ ${a} > ${b} ]]; then cmpOut=1; else cmpOut=0; fi
 }
 
-##	fListCmp <a> <b> <missing> - dotted lists into cmpOut. <missing> is what a short list counts as: -1 for a pre-release, 0 for the core, where 1.0 is 1.0.0.
+##	fListCmp <a> <b> <missing> - compares 2 dotted lists, with the result in cmpOut. A short list counts as <missing> in its absent fields. <missing> is -1 for a pre-release and 0 for the core, so 1.0 is 1.0.0.
 function fListCmp() {
 	local a="${1}" b="${2}" missing="${3}"
 	while [[ -n "${a}" ]] || [[ -n "${b}" ]]; do
@@ -225,7 +225,7 @@ function fListCmp() {
 	cmpOut=0
 }
 
-##	fNewer <a> <b> - true when tag <a> is higher in semver order. 1.0.0-alpha.2 is below 1.0.0, where sort -V and git put it above.
+##	fNewer <a> <b> - true when tag <a> is higher in semver order. In semver, tag 1.0.0-alpha.2 is below 1.0.0, but sort -V and git put it above.
 function fNewer() {
 	local a="${1#v}" b="${2#v}" aPre="" bPre=""
 	a="${a%%+*}"; b="${b%%+*}"
@@ -240,7 +240,7 @@ function fNewer() {
 	[[ "${cmpOut}" = "1" ]]
 }
 
-##	fPickTag <stable|dev> - the highest version on stdin, skipping drafts, and pre-releases too for stable. Prints nothing if none.
+##	fPickTag <stable|dev> - the highest version on stdin, skipping drafts, and pre-releases too for stable. Doesn't print anything if there's none.
 function fPickTag() {
 	local want="${1}" tag draft pre best=""
 	while read -r tag draft pre; do
@@ -260,14 +260,14 @@ function fCanWrite() {
 	[[ -w "${dir}" ]]
 }
 
-##	fPathNote <dir> <file> - a non-root PATH often leaves out sbin, and sudo's has it.
+##	fPathNote <dir> <file> - a non-root PATH often leaves out sbin, but sudo's has it.
 function fPathNote() {
 	case ":${PATH}:" in *":${1}:"*) return 0 ;; esac
 	echo
-	echo "Note: ${1} isn't on this account's PATH. Run it as 'sudo ${exeName}', or in full: ${2}"
+	echo "Note: ${1} isn't on this account's PATH. Run ${exeName} as 'sudo ${exeName}', or in full: ${2}"
 }
 
-##	Global, since the EXIT trap fires after fMain returns, and `set -u` would fail a good install on a local gone out of scope.
+##	Global, since the EXIT trap fires after fMain returns, and `set -u` would fail a good install on a local that has gone out of scope.
 tmpDir=""
 function fCleanup() {
 	[[ -z "${tmpDir}" ]]  || rm -rf "${tmpDir}"
@@ -381,7 +381,7 @@ function fMain() {
 	local version="${tag#v}"
 
 	local asset sums
-	##	'|' as the delimiter, so a value with a '/' can't break it.
+	##	'|' as the sed delimiter, so a value with a '/' can't break the expression.
 	asset="$(echo "${assetPattern}" | sed -e "s|{exe}|${exeName}|g" -e "s|{version}|${version}|g" \
 		-e "s|{os}|${osToken}|g" -e "s|{arch}|${archToken}|g")"
 	sums="$(echo "${sumsPattern}" | sed -e "s|{exe}|${exeName}|g" -e "s|{version}|${version}|g")"
@@ -410,7 +410,7 @@ function fMain() {
 	local destDir="${systemBinDir}" destFile sudoCmd=""
 	if [[ "$(id -u)" != "0" ]]; then
 		command -v sudo >/dev/null 2>&1 \
-			|| fFail "installing needs root, and sudo isn't installed" \
+			|| fFail "installing needs root, but sudo isn't installed" \
 				"Re-run as root."
 		sudoCmd="sudo"
 	fi
@@ -487,7 +487,7 @@ function fMain() {
 set -u -e -E -o pipefail
 shopt -s inherit_errexit 2>/dev/null || true
 if [[ "${BASH_SOURCE[0]:-}" = "${0}" ]] || [[ -z "${BASH_SOURCE[0]:-}" ]]; then
-	##	Whether bash reads the script from stdin, as with curl | bash. bash 4 and up put s in $-, and 3.2 only leaves BASH_SOURCE empty, as bash -c does too.
+	##	Whether bash reads the script from stdin, as with curl | bash. bash 4 and up put s in $-, but 3.2 only leaves BASH_SOURCE empty, as bash -c does too.
 	case "$-" in *s*) scriptOnStdin=1 ;; *c*|*i*) ;; *) [[ -n "${BASH_SOURCE[0]:-}" ]] || scriptOnStdin=1 ;; esac
 	##	A bare "$@" is unbound under `set -u` on bash 3.2.
 	if [[ "$#" -gt 0 ]]; then fMain "${@}"; else fMain; fi

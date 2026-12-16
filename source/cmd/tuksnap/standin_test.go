@@ -22,7 +22,7 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-// Stand-in zfs and btrfs, answering from fixtures. See testdata/standin.bash.
+// standin is a stand-in zfs and btrfs that prints the output of fixtures. See testdata/standin.bash.
 type standin struct {
 	t   *testing.T
 	bin string
@@ -71,7 +71,7 @@ func (s *standin) set(line, out string) {
 	s.write(s.fixture(line)+".out", out)
 }
 
-// line answers before until call has been made, and from its own fixture after.
+// setUntil makes the stand-in print before for line until call has been made, and after that the output of line's own fixture.
 func (s *standin) setUntil(line, call, before string) {
 	s.write(s.fixture(line)+".until", call+"\n")
 	s.write(s.fixture(line)+".until.out", before)
@@ -87,7 +87,7 @@ func (s *standin) mounts(lines ...string) {
 	s.write(s.sys.mountinfo, strings.Join(lines, "\n")+"\n")
 }
 
-// As if the program isn't installed.
+// drop makes the program look not installed.
 func (s *standin) drop(name string) {
 	s.t.Helper()
 	if err := os.Remove(filepath.Join(s.bin, name)); err != nil {
@@ -106,7 +106,7 @@ func (s *standin) log() []string {
 	return strings.Split(strings.TrimSuffix(string(b), "\n"), "\n")
 }
 
-// So a later run's calls, and a .until fixture, don't see an earlier one's.
+// clearCalls removes the call log, so an earlier run's calls don't count toward a later run or its .until fixtures.
 func (s *standin) clearCalls() {
 	s.t.Helper()
 	if err := os.Remove(filepath.Join(s.dir, "calls")); err != nil && !os.IsNotExist(err) {
@@ -140,7 +140,7 @@ func (s *standin) run(args ...string) (int, string, string) {
 	return code, stdout.String(), stderr.String()
 }
 
-// What a passing list line prints on the empty system TestMain sets, from constants rather than the printer.
+// emptyListText returns what a passing list line prints on the empty system TestMain sets, from constants rather than the printer.
 func emptyListText(args []string) string {
 	p := parseArgs(args)
 	if p.explain {
@@ -210,7 +210,7 @@ func TestStandinRefusesWrites(t *testing.T) {
 // [dgmpp] A relative folder in PATH is skipped, so a zfs there neither runs nor sends exec to the real PATH.
 func TestLookSkipsRelativeDirs(t *testing.T) {
 	s := newStandin(t)
-	// Before the fix exec looked a bare name up in PATH, so an empty one keeps that from reaching a real zfs.
+	// A bare name must not be looked up in PATH, so an empty PATH keeps exec from running a real zfs.
 	t.Setenv("PATH", "")
 	t.Chdir(filepath.Dir(s.bin))
 	for _, dirs := range [][]string{{"bin"}, {"./bin"}, {"bin/"}, {""}} {
@@ -235,7 +235,7 @@ func TestLookSkipsRelativeDirs(t *testing.T) {
 	}
 }
 
-// One pool with what a listing has to handle: a hold, a clone, a legacy mount point, a volume, and a mount point with a space.
+// zfsFixture returns one pool with what a listing has to handle: a hold, a clone, a legacy mount point, a volume, and a mount point with a space.
 func zfsFixture() string {
 	at := func(y int, mo time.Month, d, h, mi, s int) string {
 		return strconv.FormatInt(time.Date(y, mo, d, h, mi, s, 0, testZone).Unix(), 10)
@@ -299,7 +299,7 @@ func TestListZFS(t *testing.T) {
 	}
 	wantPaths := map[string]string{
 		"tank@a":        "/tank/.zfs/snapshot/a",
-		"tank/legacy@b": "", // from mountinfo, with the Btrfs mounts
+		"tank/legacy@b": "", // this path is read from mountinfo, with the Btrfs mounts
 		"tank/vol@c":    "",
 		"tank/sp@d":     "/mnt/a b/.zfs/snapshot/d",
 		"tank/home@0s7kbg0_20261101-010000_utcm0700_tuksnap_hourly": "/tank/home/.zfs/snapshot/0s7kbg0_20261101-010000_utcm0700_tuksnap_hourly",
@@ -502,7 +502,7 @@ func TestSizeAndCommandText(t *testing.T) {
 	}
 }
 
-// What a line that passes prints on the empty system: the list text for list, and the not-built text for the rest.
+// passText returns what a line that passes prints on the empty system: the list text for list, and the not-built text for the rest.
 func passText(args []string) string {
 	if parseArgs(args).command == "list" {
 		return emptyListText(args)
