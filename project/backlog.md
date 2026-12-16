@@ -121,7 +121,7 @@ Items are sorted as the notes in [Template](#template) say. A milestone is a Tas
 	- Possible cause: The wget calls pass `--content-on-error`, `--https-only`, and `--show-progress`, which only GNU wget has.
 	- Estimated effort: Low
 	- Target version: v1.0.0-alpha.2
-	- Note: The installer came from silkterm's, so the sister projects' copies probably have the same bug.
+	- Note: The installer came from silkterm's, which has the same bug as 2026121610101784 in its backlog. Other sister projects' copies probably have it too.
 
 - CICD reset: CICD process gaps
 	- ID: 2026121414195952
