@@ -26,20 +26,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Notes
 
-- The first prerelease, for Linux on x86_64 and arm64. `list` works, and `create`, `install`, and `uninstall` have a dry run. The other commands check their arguments, then say they aren't built yet.
+- This is the first prerelease, and it's for Linux on x86_64 and arm64. `list` works, and `create`, `install`, and `uninstall` have a dry run. The other commands check their arguments and then say they aren't built yet.
 
 ### Added
 
-- Every command takes `--version`, `--help`, `--about`, and `--donate`. The version is 1.0.0-alpha.1.
+- Every command takes `--version`, `--help`, `--about`, and `--donate`.
 
-- Every command and option in the design is parsed and checked against the others. A bad one prints an error and exits with a code other than 0.
+- tuksnap parses every command and option, even the ones that aren't built yet. When one is wrong or doesn't make sense with another, tuksnap prints an error and exits with a code other than 0.
 
-- Filters are read left to right. `--inc` adds, `--exc` takes away, and ages, sizes, and `[ ]` groups keep only what matches. `-o`, `-a`, `--not`, `--all`, `-i`, `--match`, and `--type` work too, and `--explain` prints each filter on its own line.
+- Filters are read from left to right. `--inc` adds snapshots and `--exc` takes them away, but age, size, and `[ ]` groups keep only the ones that match. There are also `-o`, `-a`, `--not`, `--all`, `-i`, `--match`, and `--type`. `--explain` prints the filters one per line, so the grouping can be checked before anything runs.
 
-- `list` shows the snapshots on ZFS and Btrfs, picked by targets, `-r`, and filters. It prints a table, or names only with `--names`, or JSON with `--json`. On Btrfs, a snapshot's size comes from quotas when they're on. `list --dry-run` prints the `zfs` and `btrfs` commands without running them.
+- `list` shows the snapshots on ZFS and Btrfs. They're picked with targets, `-r`, and filters. The output is a table by default, or names only with `--names`, or JSON with `--json`. On Btrfs, a snapshot's size is shown only when full quotas are on. `list --dry-run` prints the `zfs` and `btrfs` commands without running them.
 
-- `create --dry-run` prints the `zfs snapshot` command it would run, with the new snapshot names, on ZFS datasets.
+- On ZFS, `create --dry-run` prints the `zfs snapshot` command it would run, with the new snapshot names in it.
 
-- `install --dry-run` and `uninstall --dry-run` print the crontab lines.
+- There's a dry run for `install` and `uninstall` too. It prints the lines that would be added to root's crontab, or removed from it.
 
-- `install.bash` installs tuksnap with one command. It checks the download's sha256 and asks before it changes anything.
+- `install.bash` downloads the newest release and installs it to `/usr/local/sbin`. It checks the download's sha256 first, and asks before it changes anything.
